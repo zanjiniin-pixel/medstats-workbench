@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Copy, Check, AlertTriangle } from 'lucide-react';
-import { MathLib, fmtP } from '../stats/mathLib';
+import { X, Copy, Check, AlertTriangle, ArrowUpRight, FlaskConical } from 'lucide-react';
+import { MathLib, fmtP, fmtSpssSig } from '../stats/mathLib';
 import {
   DEFAULT_CALC_VALUES,
   PRESET_LIST,
@@ -15,7 +15,18 @@ import {
   type VarOpt,
 } from '../stats/presets';
 import { runStatEngine, type PlotSpec } from '../stats/engine';
+import {
+  RAW_DATA_PRESETS,
+  computeDescriptiveStats,
+  leveneTestTwoGroups,
+  parseRawSeries,
+  tryParseTwoColumnPaste,
+  type RawDataShape,
+} from '../stats/rawData';
 import { RichMathText } from './MathTex';
+import { RawDataLab, type RawHandoffPayload, type RawLabSeed } from './RawDataLab';
+
+type ValidatorTab = 'raw_lab' | CalcMode;
 
 interface ValidatorModalProps {
   open: boolean;
@@ -427,6 +438,7 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
   onClose,
   onNotify,
 }) => {
+  const [activeTab, setActiveTab] = useState<ValidatorTab>('mean_ci');
   const [mode, setMode] = useState<CalcMode>('mean_ci');
   const [caliberChoice, setCaliberChoice] = useState<CaliberChoice>('ppt');
   const [twoTSub, setTwoTSub] = useState<TwoTSub>('ind');
@@ -435,14 +447,160 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
   const [overlayZ, setOverlayZ] = useState(true);
   const [copied, setCopied] = useState(false);
   const [activePresetKey, setActivePresetKey] = useState<PresetKey | null>('pulse');
+  const [rawLabSeed, setRawLabSeed] = useState<RawLabSeed | null>(null);
+
+  // Inline "汇总统计量 ⇄ 粘贴原始数据" state for Modes ① / ② / ④
+  const [singleInputKind, setSingleInputKind] = useState<'summary' | 'raw'>('summary');
+  const [singleRawText, setSingleRawText] = useState<string>(RAW_DATA_PRESETS[0].raw1);
+  const [pairInputKind, setPairInputKind] = useState<'summary' | 'raw'>('summary');
+  const [pairRaw1, setPairRaw1] = useState<string>(RAW_DATA_PRESETS[2].raw1);
+  const [pairRaw2, setPairRaw2] = useState<string>(RAW_DATA_PRESETS[2].raw2 ?? '');
+  const [indInputKind, setIndInputKind] = useState<'summary' | 'raw'>('summary');
+  const [indRaw1, setIndRaw1] = useState<string>(RAW_DATA_PRESETS[3].raw1);
+  const [indRaw2, setIndRaw2] = useState<string>(RAW_DATA_PRESETS[3].raw2 ?? '');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const syncSingleRawToVals = (raw: string) => {
+    const p = parseRawSeries(raw);
+    if (p.values.length < 3) return;
+    const st = computeDescriptiveStats(p.values);
+    if (!st) return;
+    setActivePresetKey(null);
+    setVals((prev) => ({
+      ...prev,
+      xbar: Number(st.mean.toFixed(4)),
+      sd: Number(st.sd.toFixed(4)),
+      n: st.n,
+      sigma: 'no',
+    }));
+  };
+
+  const syncPairRawToVals = (r1: string, r2: string) => {
+    const p1 = parseRawSeries(r1);
+    const p2 = parseRawSeries(r2);
+    if (p1.values.length < 3 || p1.values.length !== p2.values.length) return;
+    const diff = p1.values.map((v, i) => v - p2.values[i]);
+    const st = computeDescriptiveStats(diff);
+    if (!st) return;
+    setActivePresetKey(null);
+    setVals((prev) => ({
+      ...prev,
+      dbar: Number(st.mean.toFixed(4)),
+      sdD: Number(st.sd.toFixed(4)),
+      nP: st.n,
+    }));
+  };
+
+  const syncIndRawToVals = (r1: string, r2: string) => {
+    const p1 = parseRawSeries(r1);
+    const p2 = parseRawSeries(r2);
+    if (p1.values.length < 3 || p2.values.length < 3) return;
+    const s1 = computeDescriptiveStats(p1.values);
+    const s2 = computeDescriptiveStats(p2.values);
+    const lev = leveneTestTwoGroups(p1.values, p2.values);
+    if (!s1 || !s2) return;
+    setActivePresetKey(null);
+    setVals((prev) => ({
+      ...prev,
+      x1: Number(s1.mean.toFixed(4)),
+      s1: Number(s1.sd.toFixed(4)),
+      n1: s1.n,
+      x2: Number(s2.mean.toFixed(4)),
+      s2: Number(s2.sd.toFixed(4)),
+      n2: s2.n,
+      varOpt: lev ? (lev.equalVar05 ? 'eq' : 'un') : prev.varOpt,
+    }));
+  };
+
+  const inlineSingleDiag = useMemo(() => {
+    const p = parseRawSeries(singleRawText);
+    const stats = p.values.length >= 3 ? computeDescriptiveStats(p.values) : null;
+    return { p, stats };
+  }, [singleRawText]);
+
+  const inlinePairDiag = useMemo(() => {
+    const p1 = parseRawSeries(pairRaw1);
+    const p2 = parseRawSeries(pairRaw2);
+    const ok = p1.values.length >= 3 && p1.values.length === p2.values.length;
+    const diff = ok ? p1.values.map((v, i) => v - p2.values[i]) : [];
+    const stats = ok ? computeDescriptiveStats(diff) : null;
+    return { p1, p2, stats };
+  }, [pairRaw1, pairRaw2]);
+
+  const inlineIndDiag = useMemo(() => {
+    const p1 = parseRawSeries(indRaw1);
+    const p2 = parseRawSeries(indRaw2);
+    const s1 = p1.values.length >= 3 ? computeDescriptiveStats(p1.values) : null;
+    const s2 = p2.values.length >= 3 ? computeDescriptiveStats(p2.values) : null;
+    const levene = s1 && s2 ? leveneTestTwoGroups(p1.values, p2.values) : null;
+    return { p1, p2, s1, s2, levene };
+  }, [indRaw1, indRaw2]);
+
+  const openInRawLab = (shape: RawDataShape, r1: string, r2?: string, mu0?: number) => {
+    setRawLabSeed({ shape, raw1: r1, raw2: r2, mu0, nonce: Date.now() });
+    setActiveTab('raw_lab');
+  };
+
+  const handleRawHandoff = (payload: RawHandoffPayload) => {
+    setActivePresetKey(null);
+    setSingleInputKind('summary');
+    setPairInputKind('summary');
+    setIndInputKind('summary');
+    if (payload.target === 'mean_ci' || payload.target === 'mean_test') {
+      setMode(payload.target);
+      setActiveTab(payload.target);
+      setVals((prev) => ({
+        ...prev,
+        xbar: payload.xbar ?? prev.xbar,
+        sd: payload.sd ?? prev.sd,
+        n: payload.n ?? prev.n,
+        mu0: payload.mu0 ?? prev.mu0,
+        sigma: 'no',
+        alpha: '0.05',
+        tail: 'two',
+      }));
+    } else if (payload.target === 'pair_t') {
+      setMode('two_t');
+      setActiveTab('two_t');
+      setTwoTSub('pair');
+      setVals((prev) => ({
+        ...prev,
+        dbar: payload.dbar ?? prev.dbar,
+        sdD: payload.sdD ?? prev.sdD,
+        nP: payload.nP ?? prev.nP,
+        alpha: '0.05',
+        tail: 'two',
+      }));
+    } else if (payload.target === 'ind_t') {
+      setMode('two_t');
+      setActiveTab('two_t');
+      setTwoTSub('ind');
+      setVals((prev) => ({
+        ...prev,
+        x1: payload.x1 ?? prev.x1,
+        s1: payload.s1 ?? prev.s1,
+        n1: payload.n1 ?? prev.n1,
+        x2: payload.x2 ?? prev.x2,
+        s2: payload.s2 ?? prev.s2,
+        n2: payload.n2 ?? prev.n2,
+        varOpt: payload.varOpt ?? 'auto',
+        alpha: '0.05',
+        tail: 'two',
+      }));
+    }
+    onNotify(payload.note);
+  };
 
   const applyPreset = (key: PresetKey) => {
     const p = PRESETS[key];
     if (!p) return;
     setActivePresetKey(key);
+    setSingleInputKind('summary');
+    setPairInputKind('summary');
+    setIndInputKind('summary');
     setMode(p.mode);
+    setActiveTab(p.mode);
     if (p.mode === 'two_t' && p.sub) setTwoTSub(p.sub as TwoTSub);
     if (p.mode === 'chi2_2x2' && p.sub) setChi2Sub(p.sub as Chi2Sub);
     setVals((prev) => ({
@@ -466,7 +624,7 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
   );
 
   useEffect(() => {
-    if (!open || !result.plot || !canvasRef.current) return;
+    if (!open || activeTab === 'raw_lab' || !result.plot || !canvasRef.current) return;
     const draw = () => {
       if (canvasRef.current && result.plot) drawPlot(canvasRef.current, result.plot, overlayZ);
     };
@@ -476,7 +634,7 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', draw);
     };
-  }, [open, result.plot, overlayZ]);
+  }, [open, activeTab, result.plot, overlayZ]);
 
   if (!open) return null;
 
@@ -548,7 +706,7 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
         {/* Header */}
         <div className="px-5 py-3.5 bg-gradient-to-r from-[#0F233C] to-[#0B5D7A] text-white flex items-center justify-between gap-3">
           <div className="font-extrabold text-[15px]">
-            🧮 第 5/6/8 章六模式选法验证器 · 实时分布曲线 + SPSS 10 分红框表
+            🧮 第 5/6/8 章原始数据实验室 &amp; 六模式选法验证器 · 实时分布曲线 + SPSS 红框表
           </div>
           <button
             type="button"
@@ -562,15 +720,30 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
 
         {/* Body */}
         <div className="p-4 overflow-y-auto flex-1 space-y-3">
-          {/* 6 Mode Tabs */}
+          {/* Tab 0 (Raw Data Lab) + 6 Mode Tabs */}
           <div className="flex flex-wrap gap-1.5 pb-2.5 border-b border-slate-200">
+            <button
+              type="button"
+              onClick={() => setActiveTab('raw_lab')}
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-extrabold transition-all ${
+                activeTab === 'raw_lab'
+                  ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
+                  : 'bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              ⓪ 原始数据实验室
+            </button>
             {MODE_TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setMode(t.id)}
+                onClick={() => {
+                  setMode(t.id);
+                  setActiveTab(t.id);
+                }}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
-                  mode === t.id
+                  activeTab === t.id
                     ? 'bg-[#0F233C] text-white border-[#0F233C]'
                     : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
                 }`}
@@ -580,112 +753,245 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
             ))}
           </div>
 
-          {/* 18 Classic Presets */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-extrabold text-slate-500 mr-1">
-              📚 {PRESET_LIST.length} 道经典原题一键填入：
-            </span>
-            {PRESET_LIST.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => applyPreset(p.key)}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-all ${
-                  CHIP_TONE[p.chipTone]
-                } ${activePresetKey === p.key ? 'ring-2 ring-[#0F233C] ring-offset-1' : ''}`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+          {activeTab === 'raw_lab' ? (
+            <RawDataLab
+              externalSeed={rawLabSeed}
+              onHandoff={handleRawHandoff}
+              onNotify={onNotify}
+            />
+          ) : (
+            <>
+              {/* 18 Classic Presets */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-extrabold text-slate-500 mr-1">
+                  📚 {PRESET_LIST.length} 道经典原题一键填入：
+                </span>
+                {PRESET_LIST.map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => applyPreset(p.key)}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-all ${
+                      CHIP_TONE[p.chipTone]
+                    } ${activePresetKey === p.key ? 'ring-2 ring-[#0F233C] ring-offset-1' : ''}`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
 
-          {/* Main 2-column Calculator Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-            {/* Left Inputs Column */}
-            <div className="lg:col-span-4 space-y-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                <div className="text-xs font-extrabold text-[#0F233C] mb-2.5">📝 参数输入</div>
+              {/* Main 2-column Calculator Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+                {/* Left Inputs Column */}
+                <div className="lg:col-span-4 space-y-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <div className="text-xs font-extrabold text-[#0F233C] mb-2.5">📝 参数输入</div>
 
-                {(mode === 'mean_ci' || mode === 'mean_test') && (
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">
-                        <RichMathText text="样本均数 X̄" />
-                      </span>
-                      <input
-                        type="number"
-                        step="any"
-                        value={isNaN(vals.xbar) ? '' : vals.xbar}
-                        onChange={(e) => setNum('xbar', e.target.value)}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">标准差 (S 或 σ)</span>
-                      <input
-                        type="number"
-                        step="any"
-                        value={isNaN(vals.sd) ? '' : vals.sd}
-                        onChange={(e) => setNum('sd', e.target.value)}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">样本量 n</span>
-                      <input
-                        type="number"
-                        step="1"
-                        value={isNaN(vals.n) ? '' : vals.n}
-                        onChange={(e) => setNum('n', e.target.value)}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">对比标准值 μ₀</span>
-                      <input
-                        type="number"
-                        step="any"
-                        value={isNaN(vals.mu0) ? '' : vals.mu0}
-                        onChange={(e) => setNum('mu0', e.target.value)}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                      />
-                    </label>
-                    <label className="col-span-2 flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">总体标准差 σ 是否已知</span>
-                      <select
-                        value={vals.sigma}
-                        onChange={(e) => setStr('sigma', e.target.value as 'yes' | 'no')}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
-                      >
-                        <option value="no">未知（给的是样本 S）</option>
-                        <option value="yes">已知（给的是总体 σ）</option>
-                      </select>
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">水准 α / 置信度</span>
-                      <select
-                        value={vals.alpha}
-                        onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
-                      >
-                        <option value="0.05">α = 0.05 (95%)</option>
-                        <option value="0.01">α = 0.01 (99%)</option>
-                      </select>
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">单 / 双侧方向</span>
-                      <select
-                        value={vals.tail}
-                        onChange={(e) => setStr('tail', e.target.value as TailType)}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
-                      >
-                        <option value="two">双侧 (H₁: ≠)</option>
-                        <option value="gt">右侧单侧 (H₁: &gt;)</option>
-                        <option value="lt">左侧单侧 (H₁: &lt;)</option>
-                      </select>
-                    </label>
-                  </div>
-                )}
+                    {(mode === 'mean_ci' || mode === 'mean_test') && (
+                      <div className="space-y-2 text-xs">
+                        {/* Inline Summary ⇄ Raw Data Toggle */}
+                        <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setSingleInputKind('summary')}
+                            className={`rounded-md py-1 text-[11px] font-bold transition-colors ${
+                              singleInputKind === 'summary'
+                                ? 'bg-white text-[#0F233C] shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            汇总统计量
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSingleInputKind('raw');
+                              syncSingleRawToVals(singleRawText);
+                            }}
+                            className={`rounded-md py-1 text-[11px] font-bold transition-colors ${
+                              singleInputKind === 'raw'
+                                ? 'bg-teal-700 text-white shadow-xs'
+                                : 'text-teal-800 hover:bg-teal-100/70'
+                            }`}
+                          >
+                            粘贴原始数据
+                          </button>
+                        </div>
+
+                        {singleInputKind === 'raw' ? (
+                          <div className="space-y-2">
+                            <label className="block space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                <span>粘贴一组原始数值（逗号/空格/换行）</span>
+                                <span className="font-mono-num text-teal-700">
+                                  n = {inlineSingleDiag.p.values.length}
+                                </span>
+                              </div>
+                              <textarea
+                                rows={3}
+                                value={singleRawText}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  setSingleRawText(v);
+                                  syncSingleRawToVals(v);
+                                }}
+                                placeholder="例如：160, 161, 161, 161, 162, 163, 165, 165, 169"
+                                className="w-full rounded-md border border-teal-300 bg-white px-2 py-1.5 font-mono-num text-[11.5px] focus:outline-none focus:ring-2 focus:ring-teal-500"
+                              />
+                            </label>
+
+                            {inlineSingleDiag.stats ? (
+                              <div
+                                className={`rounded-lg border px-2.5 py-1.5 text-[11px] space-y-1 ${
+                                  inlineSingleDiag.stats.normality.isNormal05
+                                    ? 'border-teal-300 bg-teal-50/70 text-teal-950'
+                                    : 'border-amber-400 bg-amber-50 text-amber-950'
+                                }`}
+                              >
+                                <div className="font-mono-num font-bold">
+                                  <RichMathText text="X̄" /> = {inlineSingleDiag.stats.mean.toFixed(3)} ｜ S ={' '}
+                                  {inlineSingleDiag.stats.sd.toFixed(3)} ｜ SE ={' '}
+                                  {inlineSingleDiag.stats.se.toFixed(4)}
+                                </div>
+                                <div className="flex items-center justify-between gap-1 flex-wrap">
+                                  <span className="font-bold">
+                                    {inlineSingleDiag.stats.normality.isNormal05
+                                      ? `✓ SW 正态 Sig.=${fmtSpssSig(inlineSingleDiag.stats.normality.swP ?? 1)}`
+                                      : `⚠️ 偏态 Sig.=${fmtSpssSig(inlineSingleDiag.stats.normality.swP ?? 0)}`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => openInRawLab('single', singleRawText, undefined, vals.mu0)}
+                                    className="inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-teal-800 hover:underline"
+                                  >
+                                    看三联图/变换 <ArrowUpRight className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700">
+                                请输入至少 3 个有效数值
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="col-span-2 flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">对比标准值 μ₀</span>
+                                <input
+                                  type="number"
+                                  step="any"
+                                  value={isNaN(vals.mu0) ? '' : vals.mu0}
+                                  onChange={(e) => setNum('mu0', e.target.value)}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                                />
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">水准 α / 置信度</span>
+                                <select
+                                  value={vals.alpha}
+                                  onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                                >
+                                  <option value="0.05">α = 0.05 (95%)</option>
+                                  <option value="0.01">α = 0.01 (99%)</option>
+                                </select>
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">单 / 双侧方向</span>
+                                <select
+                                  value={vals.tail}
+                                  onChange={(e) => setStr('tail', e.target.value as TailType)}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                                >
+                                  <option value="two">双侧 (H₁: ≠)</option>
+                                  <option value="gt">右侧单侧 (H₁: &gt;)</option>
+                                  <option value="lt">左侧单侧 (H₁: &lt;)</option>
+                                </select>
+                              </label>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">
+                                <RichMathText text="样本均数 X̄" />
+                              </span>
+                              <input
+                                type="number"
+                                step="any"
+                                value={isNaN(vals.xbar) ? '' : vals.xbar}
+                                onChange={(e) => setNum('xbar', e.target.value)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">标准差 (S 或 σ)</span>
+                              <input
+                                type="number"
+                                step="any"
+                                value={isNaN(vals.sd) ? '' : vals.sd}
+                                onChange={(e) => setNum('sd', e.target.value)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">样本量 n</span>
+                              <input
+                                type="number"
+                                step="1"
+                                value={isNaN(vals.n) ? '' : vals.n}
+                                onChange={(e) => setNum('n', e.target.value)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">对比标准值 μ₀</span>
+                              <input
+                                type="number"
+                                step="any"
+                                value={isNaN(vals.mu0) ? '' : vals.mu0}
+                                onChange={(e) => setNum('mu0', e.target.value)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                              />
+                            </label>
+                            <label className="col-span-2 flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">总体标准差 σ 是否已知</span>
+                              <select
+                                value={vals.sigma}
+                                onChange={(e) => setStr('sigma', e.target.value as 'yes' | 'no')}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="no">未知（给的是样本 S）</option>
+                                <option value="yes">已知（给的是总体 σ）</option>
+                              </select>
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">水准 α / 置信度</span>
+                              <select
+                                value={vals.alpha}
+                                onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="0.05">α = 0.05 (95%)</option>
+                                <option value="0.01">α = 0.01 (99%)</option>
+                              </select>
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">单 / 双侧方向</span>
+                              <select
+                                value={vals.tail}
+                                onChange={(e) => setStr('tail', e.target.value as TailType)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="two">双侧 (H₁: ≠)</option>
+                                <option value="gt">右侧单侧 (H₁: &gt;)</option>
+                                <option value="lt">左侧单侧 (H₁: &lt;)</option>
+                              </select>
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                 {mode === 'rate_ci' && (
                   <div className="grid grid-cols-2 gap-2 text-xs">
@@ -751,125 +1057,404 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                     </div>
 
                     {twoTSub === 'pair' ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">
-                            <RichMathText text="差值均数 d̄" />
-                          </span>
-                          <input
-                            type="number"
-                            step="any"
-                            value={isNaN(vals.dbar) ? '' : vals.dbar}
-                            onChange={(e) => setNum('dbar', e.target.value)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">
-                            <RichMathText text="差值标准差 S_d" />
-                          </span>
-                          <input
-                            type="number"
-                            step="any"
-                            value={isNaN(vals.sdD) ? '' : vals.sdD}
-                            onChange={(e) => setNum('sdD', e.target.value)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                          />
-                        </label>
-                        <label className="col-span-2 flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">配对数 n (ν = n − 1)</span>
-                          <input
-                            type="number"
-                            step="1"
-                            value={isNaN(vals.nP) ? '' : vals.nP}
-                            onChange={(e) => setNum('nP', e.target.value)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">检验水准 α</span>
-                          <select
-                            value={vals.alpha}
-                            onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setPairInputKind('summary')}
+                            className={`rounded-md py-1 text-[11px] font-bold transition-colors ${
+                              pairInputKind === 'summary'
+                                ? 'bg-white text-[#0F233C] shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
                           >
-                            <option value="0.05">α = 0.05 (95%)</option>
-                            <option value="0.01">α = 0.01 (99%)</option>
-                          </select>
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">单 / 双侧</span>
-                          <select
-                            value={vals.tail}
-                            onChange={(e) => setStr('tail', e.target.value as TailType)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                            汇总统计量
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPairInputKind('raw');
+                              syncPairRawToVals(pairRaw1, pairRaw2);
+                            }}
+                            className={`rounded-md py-1 text-[11px] font-bold transition-colors ${
+                              pairInputKind === 'raw'
+                                ? 'bg-teal-700 text-white shadow-xs'
+                                : 'text-teal-800 hover:bg-teal-100/70'
+                            }`}
                           >
-                            <option value="two">双侧 (≠)</option>
-                            <option value="gt">右侧 (&gt;)</option>
-                            <option value="lt">左侧 (&lt;)</option>
-                          </select>
-                        </label>
+                            粘贴原始两列
+                          </button>
+                        </div>
+
+                        {pairInputKind === 'raw' ? (
+                          <div className="space-y-2">
+                            <label className="block space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                <span>列 1（治疗前 / 支持 Excel 两列粘贴）</span>
+                                <span className="font-mono-num text-teal-700">n = {inlinePairDiag.p1.values.length}</span>
+                              </div>
+                              <textarea
+                                rows={2}
+                                value={pairRaw1}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  const two = tryParseTwoColumnPaste(v);
+                                  if (two) {
+                                    const s1 = two.col1.join(', ');
+                                    const s2 = two.col2.join(', ');
+                                    setPairRaw1(s1);
+                                    setPairRaw2(s2);
+                                    syncPairRawToVals(s1, s2);
+                                    onNotify(`已自动拆分两列配对数据（各 ${two.col1.length} 条）！`);
+                                    return;
+                                  }
+                                  setPairRaw1(v);
+                                  syncPairRawToVals(v, pairRaw2);
+                                }}
+                                className="w-full rounded-md border border-teal-300 bg-white px-2 py-1 font-mono-num text-[11px]"
+                              />
+                            </label>
+                            <label className="block space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                <span>列 2（治疗后）</span>
+                                <span className="font-mono-num text-indigo-700">n = {inlinePairDiag.p2.values.length}</span>
+                              </div>
+                              <textarea
+                                rows={2}
+                                value={pairRaw2}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  setPairRaw2(v);
+                                  syncPairRawToVals(pairRaw1, v);
+                                }}
+                                className="w-full rounded-md border border-indigo-300 bg-white px-2 py-1 font-mono-num text-[11px]"
+                              />
+                            </label>
+                            {inlinePairDiag.stats ? (
+                              <div
+                                className={`rounded-lg border px-2.5 py-1.5 text-[11px] space-y-1 ${
+                                  inlinePairDiag.stats.normality.isNormal05
+                                    ? 'border-teal-300 bg-teal-50/70 text-teal-950'
+                                    : 'border-amber-400 bg-amber-50 text-amber-950'
+                                }`}
+                              >
+                                <div className="font-mono-num font-bold">
+                                  <RichMathText text="d̄" /> = {inlinePairDiag.stats.mean.toFixed(3)} ｜{' '}
+                                  <RichMathText text="S_d" /> = {inlinePairDiag.stats.sd.toFixed(3)} ｜ n ={' '}
+                                  {inlinePairDiag.stats.n}
+                                </div>
+                                <div className="flex items-center justify-between gap-1 flex-wrap">
+                                  <span className="font-bold">
+                                    {inlinePairDiag.stats.normality.isNormal05
+                                      ? `✓ 差值 d 正态 Sig.=${fmtSpssSig(inlinePairDiag.stats.normality.swP ?? 1)}`
+                                      : `⚠️ 差值 d 偏态 Sig.=${fmtSpssSig(inlinePairDiag.stats.normality.swP ?? 0)}`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => openInRawLab('pair', pairRaw1, pairRaw2)}
+                                    className="inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-teal-800 hover:underline"
+                                  >
+                                    看三联图 <ArrowUpRight className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700">
+                                两列须等长且 ≥ 3 对（当前 {inlinePairDiag.p1.values.length} vs {inlinePairDiag.p2.values.length}）
+                              </div>
+                            )}
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">检验水准 α</span>
+                                <select
+                                  value={vals.alpha}
+                                  onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                                >
+                                  <option value="0.05">α = 0.05 (95%)</option>
+                                  <option value="0.01">α = 0.01 (99%)</option>
+                                </select>
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">单 / 双侧</span>
+                                <select
+                                  value={vals.tail}
+                                  onChange={(e) => setStr('tail', e.target.value as TailType)}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                                >
+                                  <option value="two">双侧 (≠)</option>
+                                  <option value="gt">右侧 (&gt;)</option>
+                                  <option value="lt">左侧 (&lt;)</option>
+                                </select>
+                              </label>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">
+                                <RichMathText text="差值均数 d̄" />
+                              </span>
+                              <input
+                                type="number"
+                                step="any"
+                                value={isNaN(vals.dbar) ? '' : vals.dbar}
+                                onChange={(e) => setNum('dbar', e.target.value)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">
+                                <RichMathText text="差值标准差 S_d" />
+                              </span>
+                              <input
+                                type="number"
+                                step="any"
+                                value={isNaN(vals.sdD) ? '' : vals.sdD}
+                                onChange={(e) => setNum('sdD', e.target.value)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                              />
+                            </label>
+                            <label className="col-span-2 flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">配对数 n (ν = n − 1)</span>
+                              <input
+                                type="number"
+                                step="1"
+                                value={isNaN(vals.nP) ? '' : vals.nP}
+                                onChange={(e) => setNum('nP', e.target.value)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">检验水准 α</span>
+                              <select
+                                value={vals.alpha}
+                                onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="0.05">α = 0.05 (95%)</option>
+                                <option value="0.01">α = 0.01 (99%)</option>
+                              </select>
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">单 / 双侧</span>
+                              <select
+                                value={vals.tail}
+                                onChange={(e) => setStr('tail', e.target.value as TailType)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="two">双侧 (≠)</option>
+                                <option value="gt">右侧 (&gt;)</option>
+                                <option value="lt">左侧 (&lt;)</option>
+                              </select>
+                            </label>
+                          </div>
+                        )}
                       </div>
                     ) : (
-                      <div className="grid grid-cols-2 gap-2">
-                        {(
-                          [
-                            ['x1', '组1 均数 X̄₁'],
-                            ['x2', '组2 均数 X̄₂'],
-                            ['s1', '组1 标准差 S₁'],
-                            ['s2', '组2 标准差 S₂'],
-                            ['n1', '组1 例数 n₁'],
-                            ['n2', '组2 例数 n₂'],
-                          ] as const
-                        ).map(([k, lbl]) => (
-                          <label key={k} className="flex flex-col gap-1">
-                            <span className="text-[11px] font-bold text-slate-600">
-                              <RichMathText text={lbl} />
-                            </span>
-                            <input
-                              type="number"
-                              step={k === 'n1' || k === 'n2' ? '1' : 'any'}
-                              value={isNaN(vals[k]) ? '' : vals[k]}
-                              onChange={(e) => setNum(k, e.target.value)}
-                              className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
-                            />
-                          </label>
-                        ))}
-                        <label className="col-span-2 flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">方差齐性判断</span>
-                          <select
-                            value={vals.varOpt}
-                            onChange={(e) => setStr('varOpt', e.target.value as VarOpt)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setIndInputKind('summary')}
+                            className={`rounded-md py-1 text-[11px] font-bold transition-colors ${
+                              indInputKind === 'summary'
+                                ? 'bg-white text-[#0F233C] shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
                           >
-                            <option value="auto">自动先跑 F 检验判齐性</option>
-                            <option value="eq">强制方差齐 (合并 t)</option>
-                            <option value="un">强制方差不齐 (t&apos;)</option>
-                          </select>
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">水准 α</span>
-                          <select
-                            value={vals.alpha}
-                            onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                            汇总统计量
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIndInputKind('raw');
+                              syncIndRawToVals(indRaw1, indRaw2);
+                            }}
+                            className={`rounded-md py-1 text-[11px] font-bold transition-colors ${
+                              indInputKind === 'raw'
+                                ? 'bg-teal-700 text-white shadow-xs'
+                                : 'text-teal-800 hover:bg-teal-100/70'
+                            }`}
                           >
-                            <option value="0.05">α = 0.05 (95%)</option>
-                            <option value="0.01">α = 0.01 (99%)</option>
-                          </select>
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">单 / 双侧</span>
-                          <select
-                            value={vals.tail}
-                            onChange={(e) => setStr('tail', e.target.value as TailType)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
-                          >
-                            <option value="two">双侧 (≠)</option>
-                            <option value="gt">右侧 (&gt;)</option>
-                            <option value="lt">左侧 (&lt;)</option>
-                          </select>
-                        </label>
+                            粘贴原始两组
+                          </button>
+                        </div>
+
+                        {indInputKind === 'raw' ? (
+                          <div className="space-y-2">
+                            <label className="block space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                <span>组 1 原始数据（支持 Excel 两列粘贴）</span>
+                                <span className="font-mono-num text-teal-700">n₁ = {inlineIndDiag.p1.values.length}</span>
+                              </div>
+                              <textarea
+                                rows={2}
+                                value={indRaw1}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  const two = tryParseTwoColumnPaste(v);
+                                  if (two) {
+                                    const s1 = two.col1.join(', ');
+                                    const s2 = two.col2.join(', ');
+                                    setIndRaw1(s1);
+                                    setIndRaw2(s2);
+                                    syncIndRawToVals(s1, s2);
+                                    onNotify(`已自动拆分两独立组数据（各 ${two.col1.length} 条）！`);
+                                    return;
+                                  }
+                                  setIndRaw1(v);
+                                  syncIndRawToVals(v, indRaw2);
+                                }}
+                                className="w-full rounded-md border border-teal-300 bg-white px-2 py-1 font-mono-num text-[11px]"
+                              />
+                            </label>
+                            <label className="block space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                <span>组 2 原始数据（支持不等长）</span>
+                                <span className="font-mono-num text-indigo-700">n₂ = {inlineIndDiag.p2.values.length}</span>
+                              </div>
+                              <textarea
+                                rows={2}
+                                value={indRaw2}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  setIndRaw2(v);
+                                  syncIndRawToVals(indRaw1, v);
+                                }}
+                                className="w-full rounded-md border border-indigo-300 bg-white px-2 py-1 font-mono-num text-[11px]"
+                              />
+                            </label>
+
+                            {inlineIndDiag.s1 && inlineIndDiag.s2 && inlineIndDiag.levene ? (
+                              <div className="rounded-lg border border-violet-300 bg-violet-50/75 px-2.5 py-1.5 text-[10.8px] text-violet-950 space-y-1">
+                                <div className="font-mono-num">
+                                  组1: <b>{inlineIndDiag.s1.mean.toFixed(2)}±{inlineIndDiag.s1.sd.toFixed(2)}</b> (SW{' '}
+                                  {fmtSpssSig(inlineIndDiag.s1.normality.swP ?? 1)})<br />
+                                  组2: <b>{inlineIndDiag.s2.mean.toFixed(2)}±{inlineIndDiag.s2.sd.toFixed(2)}</b> (SW{' '}
+                                  {fmtSpssSig(inlineIndDiag.s2.normality.swP ?? 1)})
+                                </div>
+                                <div className="flex items-center justify-between gap-1 flex-wrap font-bold">
+                                  <span className={inlineIndDiag.levene.equalVar05 ? 'text-teal-800' : 'text-rose-700'}>
+                                    真 Levene F={inlineIndDiag.levene.fMean.toFixed(3)}, Sig.=
+                                    {fmtSpssSig(inlineIndDiag.levene.pMean)} →{' '}
+                                    {inlineIndDiag.levene.equalVar05 ? '齐(t)' : "不齐(t')"}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => openInRawLab('ind', indRaw1, indRaw2)}
+                                    className="inline-flex items-center gap-0.5 text-teal-800 hover:underline"
+                                  >
+                                    看三联图 <ArrowUpRight className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700">
+                                两组均须输入至少 3 个有效数值
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="col-span-2 flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">方差齐性判断（已按真 Levene 同步）</span>
+                                <select
+                                  value={vals.varOpt}
+                                  onChange={(e) => setStr('varOpt', e.target.value as VarOpt)}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                                >
+                                  <option value="auto">自动先跑 F 检验判齐性</option>
+                                  <option value="eq">方差齐 (合并 t，第 1 行)</option>
+                                  <option value="un">方差不齐 (近似 t&apos;，第 2 行)</option>
+                                </select>
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">水准 α</span>
+                                <select
+                                  value={vals.alpha}
+                                  onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                                >
+                                  <option value="0.05">α = 0.05 (95%)</option>
+                                  <option value="0.01">α = 0.01 (99%)</option>
+                                </select>
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">单 / 双侧</span>
+                                <select
+                                  value={vals.tail}
+                                  onChange={(e) => setStr('tail', e.target.value as TailType)}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                                >
+                                  <option value="two">双侧 (≠)</option>
+                                  <option value="gt">右侧 (&gt;)</option>
+                                  <option value="lt">左侧 (&lt;)</option>
+                                </select>
+                              </label>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            {(
+                              [
+                                ['x1', '组1 均数 X̄₁'],
+                                ['x2', '组2 均数 X̄₂'],
+                                ['s1', '组1 标准差 S₁'],
+                                ['s2', '组2 标准差 S₂'],
+                                ['n1', '组1 例数 n₁'],
+                                ['n2', '组2 例数 n₂'],
+                              ] as const
+                            ).map(([k, lbl]) => (
+                              <label key={k} className="flex flex-col gap-1">
+                                <span className="text-[11px] font-bold text-slate-600">
+                                  <RichMathText text={lbl} />
+                                </span>
+                                <input
+                                  type="number"
+                                  step={k === 'n1' || k === 'n2' ? '1' : 'any'}
+                                  value={isNaN(vals[k]) ? '' : vals[k]}
+                                  onChange={(e) => setNum(k, e.target.value)}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono-num font-bold"
+                                />
+                              </label>
+                            ))}
+                            <label className="col-span-2 flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">方差齐性判断</span>
+                              <select
+                                value={vals.varOpt}
+                                onChange={(e) => setStr('varOpt', e.target.value as VarOpt)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="auto">自动先跑 F 检验判齐性</option>
+                                <option value="eq">强制方差齐 (合并 t)</option>
+                                <option value="un">强制方差不齐 (t&apos;)</option>
+                              </select>
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">水准 α</span>
+                              <select
+                                value={vals.alpha}
+                                onChange={(e) => setStr('alpha', e.target.value as '0.05' | '0.01')}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="0.05">α = 0.05 (95%)</option>
+                                <option value="0.01">α = 0.01 (99%)</option>
+                              </select>
+                            </label>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] font-bold text-slate-600">单 / 双侧</span>
+                              <select
+                                value={vals.tail}
+                                onChange={(e) => setStr('tail', e.target.value as TailType)}
+                                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-semibold"
+                              >
+                                <option value="two">双侧 (≠)</option>
+                                <option value="gt">右侧 (&gt;)</option>
+                                <option value="lt">左侧 (&lt;)</option>
+                              </select>
+                            </label>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1667,6 +2252,8 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
               )}
             </div>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>

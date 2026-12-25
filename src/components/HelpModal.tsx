@@ -43,6 +43,9 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
               <b>公式遮罩 &amp; 考纲冲刺</b>：点击「🙈 公式遮罩」给全部 KaTeX 公式与条件打码，悬停或点击公式原地翻牌；「🔴 只看掌握」按 2022 大纲一键聚焦必考得分点。
             </li>
             <li>
+              <b>原始数据实验室 &amp; 六模式验证器</b>：支持双入口——「⓪ 原始数据实验室」可直接粘贴单组 / 配对两列 / 两独立组（支持 Excel 两列自动拆分），一键出 SPSS <code>Descriptives</code> + <code>Tests of Normality</code> 红框表（精确 Shapiro-Wilk / Lilliefors K-S）、真 Levene 方差齐性、直方图+正态线 / Q-Q 图 / 箱线图三联图，并可一键试 <code>lg X</code> / <code>√X</code> 偏态救场与一键灌入下游检验；在 ① 均数 CI、② 单样本 t、④ 配对 / 两独立 t 中也可随时切为「粘贴原始数据」直算。
+            </li>
+            <li>
               <b>两大提分模块</b>：「双峰 &amp; CI模拟」包含 α/β 检验效能双峰模拟器与 CI 精密度 vs 医学参考值范围同轴模拟器；「听题寻路盲测」覆盖假设检验 12 题 + 参数估计 6 题共 18 道临床原题，在竖向菱形树中逐层选法防踩坑。
             </li>
             <li>

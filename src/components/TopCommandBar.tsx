@@ -148,7 +148,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#0D7A6F] to-[#0B5D7A] hover:brightness-105 text-white px-2.5 sm:px-3 py-1.5 text-[11.5px] font-extrabold shadow-xs transition-all whitespace-nowrap"
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">六模式验证 + SPSS表</span>
+            <span className="hidden md:inline">原始数据 + 六模式验证</span>
             <span className="md:hidden">验证器</span>
           </button>
 
