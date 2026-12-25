@@ -474,6 +474,7 @@ interface InnerCanvasProps {
   focusNonce: number;
   scrollMode: CanvasScrollMode;
   keyboardActive: boolean;
+  drawerOpen: boolean;
   onNodeClick: (nodeId: string) => void;
 }
 
@@ -488,6 +489,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   focusNonce,
   scrollMode,
   keyboardActive,
+  drawerOpen,
   onNodeClick,
 }) => {
   const { fitView, setCenter, getNode, zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
@@ -495,11 +497,20 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   const spacePressedRef = useRef<boolean>(false);
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const suppressNodeClickRef = useRef<boolean>(false);
+  const lastFitTriggerRef = useRef<number>(0);
 
   useEffect(() => {
+    if (fitTrigger === lastFitTriggerRef.current) return;
+    lastFitTriggerRef.current = fitTrigger;
+    const isInitial = fitTrigger === 1;
     const timer = window.setTimeout(() => {
-      fitView({ padding: 0.14, duration: 320, maxZoom: 1.02, minZoom: 0.25 });
-    }, 45);
+      fitView({
+        padding: 0.14,
+        duration: isInitial ? 180 : 300,
+        maxZoom: 1.02,
+        minZoom: 0.25,
+      });
+    }, isInitial ? 60 : 45);
     return () => window.clearTimeout(timer);
   }, [fitTrigger, fitView]);
 
@@ -510,14 +521,15 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
       if (target) {
         const w = (target.style?.width as number) || 320;
         const h = target.measured?.height || 150;
+        const curZoom = getViewport().zoom;
         setCenter(target.position.x + w / 2, target.position.y + h / 2, {
-          zoom: 0.92,
-          duration: 360,
+          zoom: Math.max(curZoom, 0.85),
+          duration: 340,
         });
       }
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [focusNodeId, focusNonce, getNode, setCenter]);
+  }, [focusNodeId, focusNonce, getNode, getViewport, setCenter]);
 
   // Track Space key for temporary pan-on-scroll when in zoom mode
   useEffect(() => {
@@ -693,8 +705,6 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
         paneClickDistance={6}
         panActivationKeyCode="Space"
         proOptions={{ hideAttribution: true }}
-        fitView
-        fitViewOptions={{ padding: 0.14, maxZoom: 1.02 }}
       >
       <Background
         variant={BackgroundVariant.Dots}
@@ -732,7 +742,15 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
           }
         }}
       />
-      <Controls showInteractive={false} position="bottom-right" />
+      <Controls
+        showInteractive={false}
+        position="bottom-right"
+        className={
+          drawerOpen
+            ? 'transition-all duration-150 lg:!right-[436px] xl:!right-[466px]'
+            : 'transition-all duration-150'
+        }
+      />
       </ReactFlow>
     </div>
   );
@@ -746,6 +764,7 @@ interface DecisionCanvasProps {
   focusNonce: number;
   scrollMode: CanvasScrollMode;
   keyboardActive: boolean;
+  drawerOpen: boolean;
   callbacks: CanvasCallbacks;
 }
 
@@ -757,6 +776,7 @@ export const DecisionCanvas: React.FC<DecisionCanvasProps> = ({
   focusNonce,
   scrollMode,
   keyboardActive,
+  drawerOpen,
   callbacks,
 }) => {
   const memoCb = useMemo(() => callbacks, [callbacks]);
@@ -773,6 +793,7 @@ export const DecisionCanvas: React.FC<DecisionCanvasProps> = ({
             focusNonce={focusNonce}
             scrollMode={scrollMode}
             keyboardActive={keyboardActive}
+            drawerOpen={drawerOpen}
             onNodeClick={callbacks.onNodeClick}
           />
         </ReactFlowProvider>

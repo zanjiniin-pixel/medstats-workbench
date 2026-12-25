@@ -61,7 +61,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
         onClick={onClose}
       />
 
-      <aside className="fixed inset-y-0 right-0 z-50 lg:static lg:z-20 w-full sm:w-[440px] lg:w-[420px] xl:w-[450px] max-w-full h-full shrink-0 bg-white shadow-[-8px_0_28px_rgba(15,35,60,0.12)] lg:shadow-none border-l border-slate-200 flex flex-col">
+      <aside className="fixed inset-y-0 right-0 z-50 lg:absolute lg:inset-y-0 lg:right-0 lg:z-30 w-full sm:w-[440px] lg:w-[420px] xl:w-[450px] max-w-full h-full bg-white shadow-[-8px_0_28px_rgba(15,35,60,0.14)] border-l border-slate-200 flex flex-col">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/90 flex items-start justify-between gap-3">
           <div className="min-w-0">

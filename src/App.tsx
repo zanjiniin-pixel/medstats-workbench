@@ -600,7 +600,6 @@ export default function App() {
         }
         return next;
       });
-      setFitTrigger((v) => v + 1);
     },
     [accordionMode, curNodeMap, isHtView]
   );
@@ -691,7 +690,6 @@ export default function App() {
       return base;
     });
     setHtSelectedId(leafId);
-    setFitTrigger((v) => v + 1);
     const spec = HYPOTHESIS_NODE_MAP[leafId];
     if (spec) showToast(`已推演完整闭环：${spec.title}`);
   };
@@ -699,7 +697,6 @@ export default function App() {
   const jumpToCiLeaf = (leafId: string) => {
     setCiExpanded((prev) => expandAncestors(leafId, CI_NODE_MAP, prev));
     setCiSelectedId(leafId);
-    setFitTrigger((v) => v + 1);
     const spec = CI_NODE_MAP[leafId];
     if (spec) showToast(`已推演参数估计闭环：${spec.title}`);
   };
@@ -905,6 +902,7 @@ export default function App() {
               focusNonce={focusNonce}
               scrollMode={scrollMode}
               keyboardActive={!validatorOpen && !powerSimOpen && !helpOpen}
+              drawerOpen={!!drawerTarget}
               callbacks={canvasCallbacks}
             />
           )}
