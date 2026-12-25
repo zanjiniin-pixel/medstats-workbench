@@ -1,0 +1,304 @@
+import React, { useState } from 'react';
+import {
+  Activity,
+  Calculator,
+  Eye,
+  EyeOff,
+  GitBranch,
+  HelpCircle,
+  Maximize2,
+  Minimize2,
+  Search,
+  SlidersHorizontal,
+  Target,
+  Layers,
+  X,
+} from 'lucide-react';
+import type { SyllabusFilter, WorkbenchView } from '../data/types';
+
+interface TopCommandBarProps {
+  activeView: WorkbenchView;
+  onChangeView: (v: WorkbenchView) => void;
+  syllabusFilter: SyllabusFilter;
+  onChangeSyllabus: (f: SyllabusFilter) => void;
+  accordionMode: boolean;
+  onToggleAccordion: () => void;
+  maskMode: boolean;
+  onToggleMask: () => void;
+  quizMode: boolean;
+  onToggleQuiz: () => void;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  searchHitLabel: string;
+  onSearchNext: () => void;
+  hasActiveHighlight: boolean;
+  onClearHighlight: () => void;
+  onExpandAll: () => void;
+  onCollapseDefault: () => void;
+  onFitView: () => void;
+  onOpenValidator: () => void;
+  onOpenPowerSim: () => void;
+  onOpenHelp: () => void;
+}
+
+export const TopCommandBar: React.FC<TopCommandBarProps> = ({
+  activeView,
+  onChangeView,
+  syllabusFilter,
+  onChangeSyllabus,
+  accordionMode,
+  onToggleAccordion,
+  maskMode,
+  onToggleMask,
+  quizMode,
+  onToggleQuiz,
+  searchQuery,
+  onSearchChange,
+  searchHitLabel,
+  onSearchNext,
+  hasActiveHighlight,
+  onClearHighlight,
+  onExpandAll,
+  onCollapseDefault,
+  onFitView,
+  onOpenValidator,
+  onOpenPowerSim,
+  onOpenHelp,
+}) => {
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+
+  return (
+    <header className="relative z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs shrink-0">
+      {/* Row 1: Brand + 3-Perspective Switcher + Core Action Tools */}
+      <div className="px-3 sm:px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="rounded-lg bg-[#0F233C] text-white px-2 py-1 text-[11px] font-extrabold tracking-tight shrink-0">
+            第5/6/8章
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-[13.5px] sm:text-[14.5px] font-extrabold text-[#0F233C] leading-tight truncate">
+              医学统计学 · 竖向菱形计算答题工作台
+            </h1>
+          </div>
+        </div>
+
+        {/* 3 Perspectives Segmented Switcher */}
+        <nav
+          aria-label="主画布视角切换"
+          className="inline-flex items-center rounded-xl bg-slate-100 border border-slate-200 p-0.5 gap-0.5"
+        >
+          {(
+            [
+              ['hypothesis', '假设检验 · 菱形树'],
+              ['ci', '参数估计 (CI)'],
+              ['equivalence', 'CI ⇄ 检验对照'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChangeView(id)}
+              className={`rounded-lg px-2.5 sm:px-3 py-1 text-[11.5px] font-bold transition-all whitespace-nowrap ${
+                activeView === id
+                  ? 'bg-[#0F233C] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-[#0F233C] hover:bg-white/60'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {/* High-Value Interactive Tools */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleQuiz}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-extrabold transition-all whitespace-nowrap ${
+              quizMode
+                ? 'bg-rose-700 text-white border-rose-700 shadow-sm'
+                : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
+            }`}
+          >
+            <Target className="w-3.5 h-3.5" />
+            <span>{quizMode ? '退出听题盲测' : '听题寻路盲测'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenPowerSim}
+            className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 px-2.5 py-1.5 text-[11.5px] font-extrabold transition-colors whitespace-nowrap"
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">α/β 双峰模拟</span>
+            <span className="sm:hidden">α/β</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenValidator}
+            className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#0D7A6F] to-[#0B5D7A] hover:brightness-105 text-white px-2.5 sm:px-3 py-1.5 text-[11.5px] font-extrabold shadow-xs transition-all whitespace-nowrap"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">六模式验证 + SPSS表</span>
+            <span className="md:hidden">验证器</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileToolsOpen((v) => !v)}
+            className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-300 bg-white text-slate-700"
+            title="展开/收起工具栏"
+            aria-label="展开工具栏"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenHelp}
+            className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full border border-slate-300 bg-white hover:bg-slate-100 text-slate-700"
+            title="操作与快捷键"
+            aria-label="帮助"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Row 2: Compact Study Controls (collapsible on narrow mobile screens) */}
+      <div
+        className={`${
+          mobileToolsOpen ? 'flex' : 'hidden lg:flex'
+        } px-3 sm:px-4 py-1.5 border-t border-slate-100 bg-slate-50/90 items-center justify-between gap-2 flex-wrap text-[11.5px]`}
+      >
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Syllabus Filter */}
+          <div className="inline-flex items-center rounded-lg bg-white border border-slate-200 p-0.5">
+            {(
+              [
+                ['all', '全量'],
+                ['master', '🔴 只看掌握'],
+                ['mf', '掌+熟'],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => onChangeSyllabus(k)}
+                className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition-colors ${
+                  syllabusFilter === k
+                    ? k === 'master'
+                      ? 'bg-rose-700 text-white'
+                      : 'bg-[#0F233C] text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          {activeView !== 'equivalence' && !quizMode && (
+            <>
+              <button
+                type="button"
+                onClick={onCollapseDefault}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2 py-1 font-bold text-slate-700"
+              >
+                <Minimize2 className="w-3 h-3" /> 精简两层
+              </button>
+              <button
+                type="button"
+                onClick={onExpandAll}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2 py-1 font-bold text-slate-700"
+              >
+                <Maximize2 className="w-3 h-3" /> 展开全部
+              </button>
+              <button
+                type="button"
+                onClick={onFitView}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2 py-1 font-bold text-slate-700"
+              >
+                <Layers className="w-3 h-3" /> 居中适配
+              </button>
+              <button
+                type="button"
+                onClick={onToggleAccordion}
+                title="展开定量时自动收起定性，保持大字号清晰视图"
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold transition-colors ${
+                  accordionMode
+                    ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <GitBranch className="w-3 h-3" /> 互斥聚焦:{accordionMode ? '开' : '关'}
+              </button>
+            </>
+          )}
+
+          {/* Formula Mask */}
+          <button
+            type="button"
+            onClick={onToggleMask}
+            title="遮罩公式与关键条件，悬停或点击原地翻牌揭晓"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-bold transition-colors ${
+              maskMode
+                ? 'bg-amber-100 text-amber-900 border-amber-400'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            {maskMode ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            {maskMode ? '退出遮罩' : '公式遮罩'}
+          </button>
+
+          {hasActiveHighlight && !quizMode && (
+            <button
+              type="button"
+              onClick={onClearHighlight}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 px-2 py-1 font-bold"
+            >
+              <X className="w-3 h-3" /> 清除路径高亮
+            </button>
+          )}
+        </div>
+
+        {/* Full-Text Search (searches decision tree + decoupled aux topics!) */}
+        <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2 py-1 gap-1.5 w-full sm:w-auto">
+          <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onSearchNext();
+              }
+            }}
+            placeholder="搜: Yates / Kappa / Levene / ANOVA / 偏态..."
+            className="outline-none text-[11.5px] text-slate-800 bg-transparent w-full sm:w-52"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              className="text-slate-400 hover:text-slate-700"
+              aria-label="清空搜索"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onSearchNext}
+            title="点击或回车跳至下一处命中"
+            className="rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-mono-num text-[10.5px] font-bold px-1.5 py-0.5 shrink-0"
+          >
+            {searchHitLabel}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};

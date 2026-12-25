@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+@import "@xyflow/react/dist/style.css";
+
+:root {
+  --canvas-bg: #f4f7fa;
+  --surface: #ffffff;
+  --ink-primary: #0f233c;
+  --ink-muted: #4b5e77;
+  --border-subtle: #d2dce8;
+  --quant-indigo: #2b4ec7;
+  --qual-amber: #c44914;
+  --est-teal: #0d7a6f;
+  --alert-crimson: #b91c3a;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--canvas-bg);
+  color: var(--ink-primary);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-num {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* React Flow polish */
+.react-flow__node {
+  cursor: pointer;
+  pointer-events: auto !important;
+}
+.react-flow__handle {
+  width: 8px;
+  height: 8px;
+  border: 2px solid #ffffff;
+  background: #64748b;
+}
+.react-flow__edge-path {
+  transition: stroke 0.2s ease, opacity 0.2s ease, stroke-width 0.2s ease;
+}
+.react-flow__attribution {
+  display: none;
+}
+
+/* Subtle thin scrollbar for horizontal pill bars */
+.slim-scroll::-webkit-scrollbar {
+  height: 4px;
+  width: 4px;
+}
+.slim-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.slim-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+/* KaTeX compact sizing inside DAG cards */
+.dag-katex .katex {
+  font-size: 0.9em;
+}
+.dag-katex .katex-display {
+  margin: 0.15em 0 !important;
+}
+.drawer-katex .katex {
+  font-size: 1.02em;
+}
+
+/* Formula Mask Recitation Mode */
+.mask-blur-box {
+  filter: blur(5.5px);
+  background: #e2e8f0;
+  border-radius: 6px;
+  cursor: help;
+  transition: filter 0.18s ease, background-color 0.18s ease;
+}
+.mask-blur-box:hover,
+.mask-blur-box.is-revealed {
+  filter: none;
+  background: #fef9c3;
+}
+
+/* Quiz flash animation (only triggered on user action) */
+@keyframes wrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.animate-wrong-shake {
+  animation: wrongShake 0.36s ease-in-out;
+}
+
+@keyframes searchPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0.12); }
+}
+.animate-search-hit {
+  animation: searchPulse 0.9s ease-in-out 3;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__edge.animated path {
+    animation: none !important;
+  }
+  .animate-wrong-shake,
+  .animate-search-hit {
+    animation: none !important;
+  }
+}

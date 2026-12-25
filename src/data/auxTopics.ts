@@ -1,0 +1,653 @@
+import type { AuxTopic } from './types';
+
+// 100% lossless decoupled auxiliary / trap / principle / SPSS knowledge layer
+// Extracted from 5_6_8.html so the main vertical diamond DAG stays uncluttered
+// while every single principle, caliber note, worked example, trap, and formula remains 1-click accessible.
+
+export const AUX_TOPICS: Record<string, AuxTopic> = {
+  aux_ref_vs_ci: {
+    id: 'aux_ref_vs_ci',
+    level: 'master',
+    tag: '必考简答 · 防串台',
+    title: '医学参考值范围 vs 总体均数置信区间 (CI)',
+    badgeKind: 'trap',
+    summaryPoints: [
+      '医学参考值范围：统计描述（个体 X），公式 X̄ ± 1.96S / Px，n 增大趋于稳定、不变窄。',
+      '置信区间 (CI)：统计推断（总体 μ），公式 X̄ ± t·S_X̄，n 增大 SE 缩小、显著变窄。',
+    ],
+    anchorView: 'ci',
+    anchorNodeId: 'ci_ref_range',
+    detail: {
+      principle:
+        '参考值范围用标准差 S 描述正常人群个体波动范围（判单人是否正常）；置信区间用标准误 S/√n 估计未知总体均数 μ 的合理范围。',
+      caliber:
+        '对齐王梦瑶老师 PPT 3.9（2022 考纲【掌握】）：简答题四条铁柱得分点——① 含义与范畴；② 临床用途；③ 计算公式；④ 随样本量 n 变化规律。',
+      workedExample: {
+        badge: 'PPT 3.9 原题同屏算',
+        title: '150 例 7 岁男童：两种“95% 范围”对比',
+        problem:
+          '随机抽 150 例 7 岁男童，X̄ = 123.8 cm，S = 4.7 cm（资料呈正态分布）。分别计算 95% 医学参考值范围与总体均数 95% 置信区间。',
+        steps: [
+          {
+            head: '① 95% 医学参考值范围（用 S）',
+            body: '123.8 ± 1.96 × 4.7 = 123.8 ± 9.21 = (114.6, 133.0) cm（约含 95% 健康个体，宽度 18.4 cm）。',
+          },
+          {
+            head: '② 总体均数 95% CI（用 S_X̄）',
+            body: 'S_X̄ = 4.7/√150 = 0.384；123.8 ± 1.96 × 0.384 = (123.0, 124.6) cm（兜住总体 μ，宽度 1.6 cm）。',
+          },
+        ],
+        preset: 'boy150',
+      },
+      trap: '绝不可把 95% CI 解释成“包含 95% 正常个体”！也不可把单侧指标（如肺活量仅低异常）错套双侧 1.96。',
+      formulas: [
+        {
+          label: '医学参考值范围（双侧 95% / 单侧 95%）',
+          tex: String.raw`\bar{X} \pm 1.96 S \quad (\text{单侧 } \bar{X} \pm 1.64 S) \;\big|\; \text{偏态: } (P_{2.5},\, P_{97.5})`,
+          note: '反映个体分布范围，n 增大趋稳不变窄。',
+        },
+        {
+          label: '总体均数 95% 置信区间（小样本 / 大样本）',
+          tex: String.raw`\bar{X} \pm t_{0.025,\nu} \cdot \frac{S}{\sqrt{n}} \quad \text{或} \quad \bar{X} \pm 1.96 \cdot \frac{S}{\sqrt{n}}`,
+          note: '反映估计精密度，n 增大按 1/√n 收窄。',
+        },
+      ],
+    },
+  },
+
+  aux_ladder: {
+    id: 'aux_ladder',
+    level: 'master',
+    tag: '暗门① · 根治串台',
+    title: '第 5 章“三层分布阶梯”（S / SE / Z·t 全打通）',
+    badgeKind: 'principle',
+    summaryPoints: [
+      '第 1 层：个体值 X ~ N(μ, σ²)，尺子 S → 医学参考值范围。',
+      '第 2 层：均数 X̄ ~ N(μ, σ²/n)，尺子 S_X̄ = S/√n → 总体均数 CI。',
+      '第 3 层：无量纲 Z / t(ν)，脱掉单位 → 查表求 P 值。',
+    ],
+    anchorView: 'ci',
+    anchorNodeId: 'ci_hub',
+    detail: {
+      principle:
+        '做题总把 S 和 S_X̄ 弄混，根源是没分清自己站在哪一层分布上！从个体 → 样本均数 → 无量纲统计量，每一层有专属尺子和出口。',
+      caliber:
+        '将王梦瑶老师《04 参数估计》与《05 假设检验》串成一条阶梯，彻底理解为何 CI 和参考值范围公式长得像却绝不是一回事。',
+      workedExample: {
+        badge: '三层逐级跳演示',
+        title: '以脉搏 n=25, X̄=72, S=8（比 μ₀=70）走通三层',
+        problem:
+          '某地抽查 25 名成年男性脉搏，X̄=72 次/min，S=8 次/min（近似正态）。演示数据如何从第 1 层跳到第 3 层。',
+        steps: [
+          {
+            head: '第 1 层（个体分布 · 有单位 次/min）',
+            body: '刻画单个男性脉搏离散度：S = 8 次/min；参考值范围 = 72 ± 1.96×8 = (56.3, 87.7) 次/min。',
+          },
+          {
+            head: '第 2 层（抽样分布 · 尺子缩 √25=5 倍）',
+            body: '刻画 X̄ 的抽样波动：S_X̄ = 8/√25 = 1.6 次/min；95% CI = 72 ± 2.064×1.6 = (68.7, 75.3) 次/min。',
+          },
+          {
+            head: '第 3 层（无量纲 · 脱单位查表）',
+            body: 't = (72 − 70)/1.6 = 1.25（ν=24），|t| < 2.064 → P = 0.223 > 0.05，不拒绝 H₀。',
+          },
+        ],
+        preset: 'pulse',
+      },
+      trap: '绝不能站在第 1 层拿 S 当抽样误差，也不能站在第 2 层拿 S_X̄ 去算正常个体参考值范围！',
+      formulas: [
+        {
+          label: '第 1 层 → 第 2 层（标准误缩放公式）',
+          tex: String.raw`\sigma_{\bar{X}} = \frac{\sigma}{\sqrt{n}} \quad \Big(\text{估计值 } S_{\bar{X}} = \frac{S}{\sqrt{n}}\Big)`,
+          note: '样本量扩大 4 倍，标准误才缩小一半。',
+        },
+        {
+          label: '第 2 层 → 第 3 层（标准化脱量纲）',
+          tex: String.raw`Z = \frac{\bar{X} - \mu}{\sigma / \sqrt{n}} \;\big|\; t = \frac{\bar{X} - \mu}{S / \sqrt{n}}`,
+          note: '分子分母单位约掉，变成纯数字比值。',
+        },
+      ],
+    },
+  },
+
+  aux_se_clt: {
+    id: 'aux_se_clt',
+    level: 'master',
+    tag: '必考计算与辨析',
+    title: '标准差 (S) vs 标准误 (SE) & 中心极限定理',
+    badgeKind: 'principle',
+    summaryPoints: [
+      '标准差 S：反映个体间变异程度（n 增大趋近 σ）。',
+      '标准误 S_X̄ = S/√n：衡量抽样误差大小（n 越大越小）。',
+      '中心极限定理 (CLT)：原总体偏态时，只要 n 足够大，X̄ 抽样分布仍近似正态。',
+    ],
+    anchorView: 'ci',
+    anchorNodeId: 'ci_hub',
+    detail: {
+      principle:
+        '抽样误差源于个体变异与随机抽样；标准差管个体，标准误管抽样误差。增大样本量 n 是降低抽样误差最直接常用的办法。',
+      caliber: '对齐 2022 考纲：“抽样误差与均数标准误的含义与计算”明确列为【掌握】重点！',
+      workedExample: {
+        badge: 'PPT 例 2 + 放大推演',
+        title: '样本量扩大 4 倍，抽样误差怎么变？',
+        problem:
+          'PPT 例 2：150 例 7 岁男童平均身高 123.8 cm，S = 4.7 cm。求抽样误差，并判断若抽 600 例，S 与 S_X̄ 各如何变化？',
+        steps: [
+          {
+            head: 'Step 1：算原抽样误差',
+            body: 'S_X̄ = S / √n = 4.7 / √150 = 0.384 cm。',
+          },
+          {
+            head: 'Step 2：n 从 150 增至 600（×4）',
+            body: 'S 趋于总体常数 σ 基本不变；S_X̄ = 4.7/√600 = 0.192 cm（缩小为 1/2）！',
+          },
+        ],
+        preset: 'boy150',
+      },
+      trap: '多次重复测量同一对象主要减“随机测量误差”，减小“抽样误差”靠增大样本量 n 或控制个体变异 σ。',
+      formulas: [
+        {
+          label: '样本标准差（无偏估计 · 自由度 n−1）',
+          tex: String.raw`S = \sqrt{\frac{\sum (X_i - \bar{X})^2}{n - 1}}`,
+          note: '因 X̄ 替代 μ 锁定 1 个自由度，故除以 n−1。',
+        },
+        {
+          label: '均数标准误估计值',
+          tex: String.raw`S_{\bar{X}} = \frac{S}{\sqrt{n}}`,
+          note: '抽样误差大小的核心量化指标。',
+        },
+      ],
+    },
+  },
+
+  aux_t_dist: {
+    id: 'aux_t_dist',
+    level: 'familiar',
+    tag: '原理核心',
+    title: 't 分布诞生机制、自由度 ν = n − 1 与曲线规律',
+    badgeKind: 'principle',
+    summaryPoints: [
+      '用随机波动的 S 替代常数 σ → 双重波动 → 峰矮尾翘。',
+      '以 0 对称；唯一参数 ν；ν 越小界值越大；ν→∞ 逼近 N(0,1)。',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_quant',
+    detail: {
+      principle:
+        '小样本下用 S 替代未知 σ 引入额外不确定性，t 分布主动放宽界值门槛，避免拿 1.96 造成小样本假阳性暴增。',
+      caliber:
+        '对齐 2022 考纲【熟悉】及 PPT 2.1～2.3：双侧 α=0.05 时，t_(0.05/2,9)=2.262 > t_(0.05/2,24)=2.064 > Z=1.960。',
+      workedExample: {
+        badge: '查表规律演练',
+        title: '为什么 n=10 不能拿 1.96 当门槛？',
+        problem: '同一双侧水准 α=0.05 下，比较 n=10、n=25、n=∞ 时的临界值变化。',
+        steps: [
+          {
+            head: 'n=10 (ν=9)',
+            body: '查 t 附表得 t_(0.05/2, 9) = 2.262（远高于 1.96，防双重波动假阳性）。',
+          },
+          {
+            head: 'n=25 (ν=24) → n=∞',
+            body: 't_(0.05/2, 24) = 2.064 → 随 ν→∞ 单调收拢逼近 Z_(0.05/2) = 1.960。',
+          },
+        ],
+        preset: 'pulse',
+      },
+      trap: '决定 t 分布曲线形态的唯一参数是自由度 ν，与均数 μ 和标准差 σ 无关。',
+      formulas: [
+        {
+          label: 't 变换统计量与自由度',
+          tex: String.raw`t = \frac{\bar{X} - \mu}{S / \sqrt{n}} \sim t(\nu),\quad \nu = n - 1`,
+          note: 'σ 已知则退化为标准正态 Z ~ N(0, 1)。',
+        },
+      ],
+    },
+  },
+
+  aux_design_skew: {
+    id: 'aux_design_skew',
+    level: 'familiar',
+    tag: '第6章明文难点 · 救场链',
+    title: '完全随机 vs 配对设计 & 偏态 3 条出路 (S-W / K-S)',
+    badgeKind: 'design',
+    summaryPoints: [
+      '完全随机：ν=n₁+n₂−2（自由度大，靠随机化均衡混杂）；配对设计：ν=n−1（差值 d 抵消本底变异）。',
+      'SPSS 正态检验：n≤50 读 Shapiro-Wilk；n>50 读 K-S + Q-Q 图。',
+      '偏态 3 出路：轻偏大样本→CLT ｜ 明显偏→变量变换（lg X / √X / 1/X）｜ 严偏→秩和检验（考纲外）。',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_quant',
+    detail: {
+      principle:
+        '配对设计用“自由度减半”换取“剔除个体本底变异（S_d 大幅缩小）”；若配对因素与结局无关就成了“瞎配对”，反而降低效能！前提预检验（正态/方差齐性）在教材中常把 α 放宽至 0.10，正是为了防 Ⅱ 型错误 β（漏检不齐/不态）。',
+      caliber:
+        '对齐 2022 考纲第六章教学难点“完全随机与配对设计的区别、t 检验应用条件”及【了解】正态性检验。SPSS 路径：Explore → Plots → 勾 Normality plots with tests。',
+      workedExample: {
+        badge: '误用后果与偏态救场',
+        title: '配对资料错当两独立算会发生什么？',
+        problem:
+          '同一批 12 名患者治疗前后测空腹血糖（自身配对，个体差异大），研究者错把它输入 SPSS 当作两独立样本 t 检验（24 个观测值）。请问会有什么后果？',
+        steps: [
+          {
+            head: 'Step 1：分析误差结构变化',
+            body: '错当两独立后忽略了前后数据的正相关，把本来在差值 d 中抵消掉的“个体本底变异”全算进了分母标准误里。',
+          },
+          {
+            head: 'Step 2：得出考场必考结论',
+            body: '标准误被高估 → |t| 偏小 → P 值偏大 → 增大 Ⅱ 型错误 β，降低检验效能（容易把真疗效漏判为无意义）！',
+          },
+        ],
+        preset: 'coffee',
+      },
+      trap: '① 预检验（正态性/方差齐性）教材保守口径常取 α = 0.10，而 SPSS 教程常见按 0.05 判读，答题时看清题目要求！② 对数变换适用于呈对数正态分布的明显右偏资料（如抗体滴度、发汞值）。',
+      formulas: [
+        {
+          label: '常见偏态变量变换（拉回正态）',
+          tex: String.raw`Y = \lg X \;\big|\; Y = \sqrt{X} \;\big|\; Y = \frac{1}{X}`,
+          note: '明显右偏/抗体滴度→lg X；泊松计数→√X。变换后仍不态则改用非参数秩和检验（考纲外衔接）。',
+        },
+        {
+          label: '预检验 α 口径辨析',
+          tex: String.raw`\text{教材保守预检 } \alpha = 0.10 \quad \text{vs} \quad \text{SPSS 常见判读 } \alpha = 0.05`,
+          note: '放宽预检 α 到 0.10 是为了降低 β、提高查出不齐/不态的能力。',
+        },
+      ],
+    },
+  },
+
+  aux_alpha_confound: {
+    id: 'aux_alpha_confound',
+    level: 'master',
+    tag: '跨章红线 · 必考选择',
+    title: '多重比较 α 膨胀 (→ ANOVA) & 第 4→8 章混杂标化防线',
+    badgeKind: 'trap',
+    summaryPoints: [
+      '定量 ≥3 组：禁做多次 t 检验（3 组 m=3 时 α_总 = 14.26%！）→ 改用方差分析 ANOVA（考纲外衔接）。',
+      '定性 R×C 两两比：Bonferroni 校正 α\' = α / [k(k−1)/2]。',
+      '第 4→8 章混杂防线：年龄/病情构成悬殊时禁拿粗率直接做 χ² → 先率标化或分层 CMH！',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_quant',
+    detail: {
+      principle:
+        '做一次检验有 95% 不犯假阳性，连做 m 次全不犯错的概率骤降为 0.95^m，至少犯一次错的 α_总 急剧膨胀！另外，两组年龄/性别/病情构成悬殊时，粗率混杂着构成偏倚，绝不可直接塞进第 8 章 χ² 检验。',
+      caliber:
+        '串联第 4 章（率标准化、构成比 vs 率）、第 6 章（≥3 组定量 → ANOVA 考纲外衔接）与第 8 章（R×C 拒绝 H₀ 后两两比较、CMH 分层卡方【了解】）。',
+      workedExample: {
+        badge: '双题高频联考',
+        title: '3 组降压药收缩压比较 & 两县粗死亡率比较',
+        problem:
+          '① 比较 A、B、C 三种降压药疗效（定量），若直接按 α=0.05 做 3 次两独立 t 检验，总 Ⅰ 型错误是多少？② 甲县老年人口占 30%、乙县占 10%，能否直接把两县粗死亡率放进四格表做 χ² 检验？',
+        steps: [
+          {
+            head: '第①问：α 膨胀精准手算',
+            body: '两两配对次数 m = 3×(3−1)/2 = 3；α_总 = 1 − (1 − 0.05)³ = 1 − 0.8574 = 14.26%（4 组 m=6 次飙至 26.5%！）→ 须改用单因素方差分析 ANOVA（考纲外衔接）。',
+          },
+          {
+            head: '第②问：混杂拦截',
+            body: '不能！年龄构成悬殊会导致“粗率与标化率倒挂”，必须先用第 4 章率的标准化法消除年龄混杂，或采用 Mantel-Haenszel 分层 χ² 检验（考纲外衔接）。',
+          },
+        ],
+        preset: 'chi_ex83',
+      },
+      trap: '严禁“以构成比代替率”下结论（如某病在 50 岁组患者构成比最高 ≠ 50 岁组发病率最高）！',
+      formulas: [
+        {
+          label: 'm 次独立比较的总 Ⅰ 型错误率',
+          tex: String.raw`\alpha_{\text{总}} = 1 - (1 - \alpha)^m,\quad m = \frac{k(k-1)}{2}`,
+          note: 'k 为比较组数；α=0.05 时 k=3 → 14.26%，k=4 → 26.49%。',
+        },
+        {
+          label: 'Bonferroni 校正检验水准（R×C 两两比较）',
+          tex: String.raw`\alpha' = \frac{\alpha}{k(k-1)/2}`,
+          note: '3 组两两比较 α=0.05 → α\' = 0.05/3 = 0.0167。',
+        },
+      ],
+    },
+  },
+
+  aux_one_two_tail: {
+    id: 'aux_one_two_tail',
+    level: 'familiar',
+    tag: '防呆红线 · 选填爱考',
+    title: '单侧 vs 双侧检验 & 反方向冲突红线',
+    badgeKind: 'trap',
+    summaryPoints: [
+      '双侧（默认）：两尾各 α/2；双侧显著 → 同向单侧必显著。',
+      '单侧（慎用）：须设计阶段依专业预设；事后“双改单”会增大Ⅰ型错误 α。',
+      '反方向防呆：设 H₁: μ>μ₀ 却算得 t<0 → 落在非拒绝域一端（P>0.5），绝不可拒绝 H₀！',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_pvalue',
+    detail: {
+      principle:
+        '单侧将全部 α 压在一侧，界值更小更易拒绝 H₀（且方向正确时 β 更小、检验效能更高）；但若样本均值跑到了反方向，落在非拒绝域一端，P > 0.5，绝不可拒绝 H₀。',
+      caliber:
+        '对齐王梦瑶老师 PPT 3.1/3.3 原图（高原血红蛋白 n=60, X̄=146, S=24, μ₀=140, t=1.94）与科研诚信思政点：事后“双改单”属 P-hacking。',
+      workedExample: {
+        badge: 'PPT 3.3 原图真题',
+        title: '同一数据 t=1.94：单侧拒绝 vs 双侧不拒绝',
+        problem:
+          '抽查高原成年男性 n = 60，血红蛋白 X̄ = 146 g/L，S = 24 g/L，平原正常值 μ₀ = 140 g/L（α = 0.05）。比较单侧 H₁: μ>140 与双侧 H₁: μ≠140 的结论差异。',
+        steps: [
+          {
+            head: 'Step 1：算统计量（完全相同）',
+            body: 't = (146 − 140) / (24/√60) = 6 / 3.0984 = 1.94，ν = 59。',
+          },
+          {
+            head: 'Step 2：单侧 vs 双侧面积对决',
+            body: '右侧单侧：t_(0.05,59) = 1.67，单侧 P = P(t ≥ 1.94) ≈ 2.9% < 0.05 → 拒绝 H₀；双侧检验：t_(0.05/2,59) = 2.00，双侧 P = 2 × 2.9% ≈ 5.8% > 0.05 → 不拒绝 H₀！',
+          },
+          {
+            head: 'Step 3：核心推论（PPT 3.3 箭头）',
+            body: '双侧拒绝 → 同向单侧必拒绝；单侧不拒绝 → 双侧必不拒绝！且看数据后偷改单侧直接增大Ⅰ型错误 α。',
+          },
+        ],
+        preset: 'plateau',
+      },
+      trap: '只比 |t| 与界值大小而忘了核对正负号，是单侧检验最隐蔽的丢分坑！',
+      formulas: [
+        {
+          label: '单/双侧检验界值与 P 值关系',
+          tex: String.raw`|t_{\text{单侧}}| < |t_{\text{双侧}}| \;\big|\; \text{方向一致时 } P_{\text{单侧}} = \frac{P_{\text{双侧}}}{2}`,
+          note: '常用免查表：Z_(0.05)=1.64 < Z_(0.05/2)=1.96；若方向相反则 P_单侧 = 1 − P_双侧/2 > 0.5。',
+        },
+      ],
+    },
+  },
+
+  aux_chi2_z2: {
+    id: 'aux_chi2_z2',
+    level: 'familiar',
+    tag: '暗门② · χ² = Z²',
+    title: 'χ² 分布右偏态特征 & 隐藏桥梁 χ²(ν=1) = Z²',
+    badgeKind: 'principle',
+    summaryPoints: [
+      'χ² 分布为右偏态非对称，恒 ≥ 0，永远只查右尾单侧拒绝域！',
+      'ν = 1 时精确满足 χ² = Z²：3.84 = 1.96²（α=0.05），6.63 ≈ 2.58²（α=0.01）。',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_qual',
+    detail: {
+      principle:
+        '用 H₀ 下的理论频数 T=(行合计×列合计)/n 对照实测频数 A；因 (A−T)² 恒正，偏离全堆在右尾，故 χ² 查表永远只看单侧右尾。大样本独立四格表（未校正）精确等价于两样本率 Z 检验，且 χ² = Z²！',
+      caliber:
+        '对齐 2022 考纲：χ² 分布形状特征与基本公式为【熟悉】，三大适用条件判定为【掌握】必考！章节映射：大纲/李晓松第 4 版第 8 章 ⇄ 第 8 版电子参考教材第 9 章。',
+      workedExample: {
+        badge: '暗门② · 常数秒记',
+        title: '为什么永远不会把 3.84 和 6.63 背混？',
+        problem:
+          '两样本率 Z 检验算得 Z = 2.15（双侧 α=0.05），如果改用未校正独立四格表 χ² 检验，χ² 值是多少？',
+        steps: [
+          {
+            head: '直接平方秒杀',
+            body: 'ν = 1 时 χ² 与标准正态 Z 精确满足 χ² = Z² → 2.15² = 4.623。',
+          },
+          {
+            head: '界值同步平方验证',
+            body: '1.96² = 3.8416 (χ²_(0.05,1) = 3.84)；2.58² = 6.6564 (χ²_(0.01,1) ≈ 6.63)！',
+          },
+        ],
+        preset: 'chi_std',
+      },
+      trap: '严禁把 χ² 当对称分布去查双侧 0.025！',
+      formulas: [
+        {
+          label: 'Pearson χ² 通用基本公式',
+          tex: String.raw`\chi^2 = \sum \frac{(A - T)^2}{T},\quad T_{RC} = \frac{n_R \cdot n_C}{n},\quad \nu = (R-1)(C-1)`,
+          note: 'A 为实际频数，T 为原假设下的理论频数。',
+        },
+        {
+          label: '跨章隐藏桥梁（ν = 1）',
+          tex: String.raw`\chi^2_{(\nu=1)} = Z^2 \quad (3.84 = 1.96^2,\; 6.63 \approx 2.58^2)`,
+          note: '大样本独立四格表未校正 χ² 检验 ≡ 两样本率 Z 检验。',
+        },
+      ],
+    },
+  },
+
+  aux_ch8_traps: {
+    id: 'aux_ch8_traps',
+    level: 'master',
+    tag: '第8章 3 颗必考地雷',
+    title: '第 8 章 3 大概念地雷（R×C 三用途 / 单向有序 / McNemar vs Kappa）',
+    badgeKind: 'trap',
+    summaryPoints: [
+      'R×C 三种 H₀：多率相等 / 构成比相同 / 两变量相互独立（列联系数 C 考纲外衔接）。',
+      '单向有序禁比疗效：χ² 不识列顺序（交换两列 χ² 不变）→ 改用非参数秩和检验（考纲外）。',
+      'McNemar ≠ Kappa：P>0.05 仅表阳性率持平，一致度必须看 Kappa（考纲外衔接）。',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_qual',
+    detail: {
+      principle:
+        '把第 8 章选择题失分率最高的三颗“伪命题地雷”一次性排清：① R×C 表研究目的决定 H₀ 写法；② Pearson χ² = Σ(A−T)²/T 交换任意两列结果完全不变，根本识别不了“无效 < 好转 < 显效 < 治愈”的等级高低；③ McNemar 抛弃了 a 和 d，无法衡量两法吻合程度。',
+      caliber:
+        '注：列联系数 C、非参数秩和检验、线性趋势检验（Linear-by-Linear）/Spearman 相关、Kappa 一致性检验均明确标注为“考纲外衔接”或考纲【了解】拓展，重在理解场景辨析！',
+      workedExample: {
+        badge: '终极概念排雷题',
+        title: 'b = 15, c = 15 的配对四格表真能说明“完全一致”？',
+        problem:
+          '甲、乙两血清学方法同测 100 份标本：a = 35，b = 15，c = 15，d = 35。算得 McNemar χ² = 0，P = 1.000。能否得出“两法诊断结果完全一致”？',
+        steps: [
+          {
+            head: 'Step 1：先算 McNemar（只看差异性）',
+            body: 'b + c = 30，b − c = 0 → χ² = 0，P = 1.000。仅说明甲法阳性率(50%)与乙法阳性率(50%)无统计学差别。',
+          },
+          {
+            head: 'Step 2：戳破一致性假象',
+            body: '100 份标本里足足有 30 份（b+c=30%）结论截然相反！算得 Kappa = (0.70 − 0.50)/(1 − 0.50) = 0.40（仅属中等偏低一致，远非“完全一致”！）。',
+          },
+        ],
+        preset: 'chi_mc_eq',
+      },
+      trap: '遇到结局为“无效/好转/显效/治愈”的等级资料问“谁平均疗效更好”，直接划掉 Pearson χ²，选“秩和检验（考纲外衔接）”！',
+      formulas: [
+        {
+          label: '列联系数 C（双向无序关联强度 · 考纲外衔接）',
+          tex: String.raw`C = \sqrt{\frac{\chi^2}{\chi^2 + n}}`,
+          note: '范围 [0, 1)，仅在独立性检验拒绝 H₀ 后衡量关联强弱。',
+        },
+        {
+          label: '一致性系数 Kappa（配对吻合度 · 考纲外衔接）',
+          tex: String.raw`\kappa = \frac{P_o - P_e}{1 - P_e}`,
+          note: 'P_o=(a+d)/n 为实测一致率，P_e 为机遇一致率；须与 McNemar 严格区分。',
+        },
+      ],
+    },
+  },
+
+  aux_spss_tables: {
+    id: 'aux_spss_tables',
+    level: 'master',
+    tag: '期末卷面铁打 10 分',
+    title: 'SPSS 四大核心输出表 · 红框秒杀读表法',
+    badgeKind: 'spss',
+    summaryPoints: [
+      'Explore (CI)：始终用精确 t 法，直接读 95% CI Lower / Upper。',
+      '独立 T 检验：先盯 Levene Sig. → >0.05 读第 1 行 (t) / ≤0.05 读第 2 行 (t\', df 带小数)。',
+      '配对 T 检验：直接读末三列 t / df / Sig.(2-tailed)。',
+      'Crosstabs χ²：先盯底部脚注 expected < 5 与 minimum expected count，三档择行！',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_pvalue',
+    detail: {
+      principle:
+        '期末卷面直接截 SPSS 英文输出表让你判方法、报统计量、写结论——核心不是背英文，而是按顺序锁定“前提栏 → 对应行 → 双侧 Sig. 列”。',
+      caliber:
+        '【四大菜单路径】① Explore：Analyze→Descriptive Statistics→Explore；② 三种 T：Analyze→Compare Means→One/Independent/Paired-Samples T Test；③ 卡方：Analyze→Descriptive Statistics→Crosstabs（勾 Chi-square, Cells 勾 Expected）。',
+      workedExample: {
+        badge: '期末 10 分高频原样题',
+        title: 'Independent Samples T Test 两行读表陷阱',
+        problem:
+          '某 SPSS 输出表：Levene F=6.42, Sig.=0.018；第 1 行（Equal variances assumed）t=2.09, df=48, Sig.(2-tailed)=0.042；第 2 行（Equal variances not assumed）t=1.89, df=34.26, Sig.(2-tailed)=0.068。请按 α=0.05 下结论。',
+        steps: [
+          {
+            head: '第一步：红框先盯 Levene Sig.',
+            body: 'Levene Sig. = 0.018 ≤ 0.05 → 判为方差不齐！直接划掉第 1 行（0.042 是诱饵！）。',
+          },
+          {
+            head: '第二步：锁定第 2 行读最终值',
+            body: '读取 Equal variances not assumed 行：t\' = 1.89，df = 34.26，Sig.(2-tailed) = 0.068 > 0.05 → 不拒绝 H₀，两组总体均数差异无统计学意义！',
+          },
+        ],
+        preset: 'mice_uneq',
+      },
+      trap: '三大高频 SPSS 坑：① 把 Levene 检验的 F/Sig. 错当成均数比较的 t/P 值；② 题目问单侧却忘了先确认方向再将 Sig.(2-tailed) ÷ 2；③ .000 卷面必须写 P < 0.001！',
+      formulas: [
+        {
+          label: '独立样本 T 读表铁律',
+          tex: String.raw`\text{Levene Sig.} > 0.05 \Rightarrow \text{第1行 }(t) \;\big|\; \text{Levene Sig.} \le 0.05 \Rightarrow \text{第2行 }(t')`,
+          note: 'SPSS 实际采用基于离均差绝对值的 Levene 检验（而非经典 F 比值）。',
+        },
+        {
+          label: '卡方表脚注读行铁律',
+          tex: String.raw`T_{\min} \ge 5 \Rightarrow \text{Pearson} \;\big|\; 1 \le T_{\min} < 5\,(n\ge 40) \Rightarrow \text{Continuity Corr.} \;\big|\; \text{其余} \Rightarrow \text{Fisher}`,
+          note: '配对 McNemar 当 b+c < 25 时自动报二项分布 Exact Sig.。',
+        },
+      ],
+    },
+  },
+
+  aux_errors_power: {
+    id: 'aux_errors_power',
+    level: 'master',
+    tag: '选择必考 · 临床映射',
+    title: 'Ⅰ/Ⅱ 型错误 (α vs β)、检验效能 & 临床权衡',
+    badgeKind: 'trap',
+    summaryPoints: [
+      'Ⅰ型错误 α（弃真/假阳性）：严控于新药审批、高风险有创治疗。',
+      'Ⅱ型错误 β（存伪/假阴性）：严控于烈性传染病或肿瘤初筛（检验效能 1−β）。',
+      'n 固定时 α 与 β 此消彼长；方向正确时单侧 β 更小；同时压低 α 与 β 唯一正解：增大样本量 n。',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_conclusion',
+    detail: {
+      principle:
+        'α 是弃真（假阳性），检验前人为定死；β 是存伪（假阴性）；1−β 是检验效能（Power）。这与流行病学第 8 章筛检试验的“误诊率（1−特异度）vs 漏诊率（1−灵敏度）”是完全同构的一对矛盾！',
+      caliber:
+        '对齐 2022 考纲【掌握】“Ⅰ型错误与Ⅱ型错误的关系及检验效能”及王梦瑶老师 PPT 4.1～4.2（高原 H₀: μ=140 vs H₁: μ=152，t_(0.05,59)=1.67 示意图）。可点击顶部「📈 α/β 双峰模拟」实时拖动滑块体验！',
+      workedExample: {
+        badge: 'PPT 4.1/4.2 + 临床迁移',
+        title: '何时该把 α 定得更严？何时该优先压低 β？',
+        problem:
+          '情景①：高价有创抗肿瘤新药上市Ⅲ期 RCT；情景②：烈性传染病空港口岸初筛或早期肺癌低剂量 CT 筛查。各应优先严控哪类错误？',
+        steps: [
+          {
+            head: '情景① → 严控Ⅰ型错误 α（如取 α = 0.01）',
+            body: '假阳性意味着把无效且高毒副作用的新药推给患者，代价惨重，必须严把拒绝 H₀ 的门槛。',
+          },
+          {
+            head: '情景② → 严控Ⅱ型错误 β（提高检验效能 1−β / 灵敏度）',
+            body: '假阴性意味着把真病例漏放进人群造成传播或延误早治，宁可初筛多复查也不漏掉真患者！',
+          },
+        ],
+        preset: 'plateau',
+      },
+      trap: '① α + β ≠ 1！二者条件不同（分别基于 H₀ 真与 H₁ 真）；② 一次检验绝不可能同时犯两类错误。',
+      formulas: [
+        {
+          label: '检验效能（把握度）与提升路径',
+          tex: String.raw`\text{Power} = 1 - \beta \quad (\uparrow n,\; \uparrow \alpha,\; \downarrow \sigma,\; \uparrow \Delta,\; \text{同向单侧})`,
+          note: '只有“增大样本量 n”能在不牺牲 α 的前提下同时压低 β！',
+        },
+      ],
+    },
+  },
+
+  aux_8_redlines: {
+    id: 'aux_8_redlines',
+    level: 'master',
+    tag: '零容错清单',
+    title: '闭卷考场 8 大高频扣分红线',
+    badgeKind: 'trap',
+    summaryPoints: [
+      '① P 值本质：H₀ 下现及更极端结果的概率，绝非“H₀ 为真的概率”。',
+      '② P 越小 ≠ 差值越大；有统计学意义 ≠ 有临床实用意义。',
+      '③ 严禁事后“双改单”（增大 α）；P > α 必须写“不拒绝 H₀”（严禁写“接受 H₀”）。',
+      '④ 假设必写总体参数（μ / π），写样本统计量（X̄ / p）直接扣分。',
+      '⑤ 四格表看理论频数 T 而非实测频数 A；χ² 永远只查右尾单侧。',
+      '⑥ 有序等级资料禁套 χ² 比疗效（改秩和检验）；McNemar P>0.05 ≠ 两法一致（看 Kappa）。',
+      '⑦ 前提预检验教材保守可取 α=0.10；SPSS 输出 .000 卷面必须写 P < 0.001。',
+      '⑧ 多组定量禁做多次 t 检验（防 α 膨胀）；混杂构成悬殊禁直接拿粗率做 χ²。',
+    ],
+    anchorView: 'hypothesis',
+    anchorNodeId: 'ht_conclusion',
+    detail: {
+      principle: '覆盖期末选择、判断与简答题超过 80% 的高频概念排雷点。',
+      caliber:
+        '整合王梦瑶老师 PPT 第 5 节注意事项、第 6 章配对/正态/齐性陷阱与第 8 章有序/McNemar/混杂防线。',
+      workedExample: {
+        badge: '考场判断题四连排雷',
+        title: '快速判断以下 4 句正误',
+        problem:
+          '① 两项研究 P=0.001 与 P=0.04，前者差值必更大；② P>0.05 证明两组总体完全相等；③ 应作双侧却误作单侧会增大 α；④ 对 10 个指标重复做 10 次 t 检验仍维持总 α=0.05。',
+        steps: [
+          {
+            head: '① ✗ ｜ ② ✗',
+            body: '① P 受样本量 n 极大影响；② P>0.05 仅能说“尚不能拒绝 H₀（证据不足）”，不能证明相等。',
+          },
+          {
+            head: '③ ✓ ｜ ④ ✗',
+            body: '③ 事后双改单会增大假阳性 α；④ 连做 10 次 α_总 = 1 − 0.95¹⁰ = 40.13%！',
+          },
+        ],
+      },
+      trap: '把这 8 条红线背熟，闭卷选择题至少稳拿 12~15 分！',
+      formulas: [
+        {
+          label: '重复检验假阳性失控公式',
+          tex: String.raw`\alpha_{\text{总}} = 1 - (1 - 0.05)^{10} = 40.13\%`,
+          note: '警惕多重比较与 P-hacking，设计阶段锁定主终点！',
+        },
+      ],
+    },
+  },
+
+  aux_equiv: {
+    id: 'aux_equiv',
+    level: 'master',
+    tag: '等价互证 · 必考辨析',
+    title: '跨翼等价桥：置信区间 (CI) ⇄ 假设检验',
+    badgeKind: 'principle',
+    summaryPoints: [
+      '双侧等价：双侧 (1−α) CI 不含 μ₀ (或 0) ⇔ 同 α 双侧检验拒绝 H₀。',
+      '单侧等价：单侧下限 CL > μ₀ ⇔ 右侧单侧检验拒绝 H₀。',
+      'CI 优势：除判有无差别外，额外给出效应大小与估计精密度。',
+    ],
+    anchorView: 'equivalence',
+    anchorNodeId: 'eq_bridge_core',
+    detail: {
+      principle:
+        '纯代数恒等变形：|X̄ − μ₀|/SE > 界值 ⇔ μ₀ 落在双侧置信区间之外。补齐差值 (μ₁−μ₂) 与 μ_d 的 CI 后，参数估计与假设检验实现 1:1 彻底对称等价！',
+      caliber: '对齐 2022 考纲第 5 章末核心考点“区间估计与假设检验的联系与区别”。',
+      workedExample: {
+        badge: '选择题秒杀示范',
+        title: '给出两药降压差值的 95% CI 怎么反推 P 值？',
+        problem:
+          '临床试验报“新药 − 老药”平均降压差值的 95% CI 为 (−0.8, 6.2) mmHg，未直接打印 P 值。按 α = 0.05 判断 P 与 0.05 的大小关系？',
+        steps: [
+          {
+            head: 'Step 1：看无效值 0 在不在区间里',
+            body: '无效值 0 满足 −0.8 ≤ 0 ≤ 6.2 → 区间包含 0！',
+          },
+          {
+            head: 'Step 2：秒推检验结论',
+            body: '等价于双侧 t 检验不拒绝 H₀（P > 0.05），尚不能认为两药降压效果不同。',
+          },
+        ],
+        preset: 'mountain',
+      },
+      trap: '两独立样本各自 95% CI 略有重叠不绝对等于 P>0.05，严格等价必须看“差值 (μ₁−μ₂) 的 95% CI 是否含 0”。',
+      formulas: [
+        {
+          label: '双侧检验与 CI 的代数等价式',
+          tex: String.raw`\frac{|\hat{\theta} - \theta_0|}{SE} \ge \text{界值} \;\Longleftrightarrow\; \theta_0 \notin (\hat{\theta} - \text{界值}\cdot SE,\; \hat{\theta} + \text{界值}\cdot SE)`,
+          note: '单样本 θ₀=μ₀；配对与两独立差值 θ₀=0。',
+        },
+      ],
+    },
+  },
+};
+
+export const AUX_TOPIC_LIST: AuxTopic[] = Object.values(AUX_TOPICS);

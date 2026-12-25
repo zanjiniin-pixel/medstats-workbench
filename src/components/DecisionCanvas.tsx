@@ -1,0 +1,576 @@
+import React, { useEffect, useMemo } from 'react';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type NodeProps,
+} from '@xyflow/react';
+import {
+  ChevronDown,
+  ChevronUp,
+  AlertTriangle,
+  Monitor,
+  Lightbulb,
+  Compass,
+  Activity,
+  Calculator,
+  CheckCircle2,
+  BookOpen,
+} from 'lucide-react';
+import type { AuxBadge, SyllabusLevel } from '../data/types';
+import type { DagNodeData } from '../layout/dagreLayout';
+import type { PresetKey } from '../stats/presets';
+import { MathTex, MaskChip } from './MathTex';
+
+export interface CanvasCallbacks {
+  onNodeClick: (nodeId: string) => void;
+  onToggleExpand: (nodeId: string) => void;
+  onOpenAux: (topicId: string) => void;
+  onOpenDetail: (nodeId: string) => void;
+  onOpenValidatorPreset: (preset?: PresetKey) => void;
+  onOpenPowerSim: () => void;
+  maskMode: boolean;
+  quizMode: boolean;
+}
+
+const CanvasCallbacksContext = React.createContext<CanvasCallbacks | null>(null);
+
+const LEVEL_STYLES: Record<SyllabusLevel, { label: string; cls: string }> = {
+  master: {
+    label: '掌握',
+    cls: 'bg-rose-50 text-rose-700 border-rose-300',
+  },
+  familiar: {
+    label: '熟悉',
+    cls: 'bg-blue-50 text-blue-700 border-blue-300',
+  },
+  know: {
+    label: '了解',
+    cls: 'bg-slate-100 text-slate-600 border-slate-300',
+  },
+};
+
+const THEME_ACCENT: Record<
+  string,
+  { border: string; rail: string; title: string; condBg: string; expandBg: string }
+> = {
+  navy: {
+    border: 'border-slate-300',
+    rail: 'bg-[#0F233C]',
+    title: 'text-[#0F233C]',
+    condBg: 'bg-slate-100 text-[#0F233C]',
+    expandBg: 'border-[#0F233C]/30 text-[#0F233C] hover:bg-slate-100',
+  },
+  quant: {
+    border: 'border-indigo-200',
+    rail: 'bg-[#2B4EC7]',
+    title: 'text-[#1E3A8A]',
+    condBg: 'bg-indigo-50 text-indigo-800',
+    expandBg: 'border-indigo-300 text-indigo-800 hover:bg-indigo-50',
+  },
+  qual: {
+    border: 'border-orange-200',
+    rail: 'bg-[#C44914]',
+    title: 'text-[#9A3412]',
+    condBg: 'bg-orange-50 text-orange-800',
+    expandBg: 'border-orange-300 text-orange-800 hover:bg-orange-50',
+  },
+  est: {
+    border: 'border-teal-200',
+    rail: 'bg-[#0D7A6F]',
+    title: 'text-[#115E59]',
+    condBg: 'bg-teal-50 text-teal-800',
+    expandBg: 'border-teal-300 text-teal-800 hover:bg-teal-50',
+  },
+  warn: {
+    border: 'border-amber-300',
+    rail: 'bg-amber-600',
+    title: 'text-amber-900',
+    condBg: 'bg-amber-50 text-amber-800',
+    expandBg: 'border-amber-300 text-amber-900 hover:bg-amber-50',
+  },
+  converge: {
+    border: 'border-slate-300',
+    rail: 'bg-[#0F233C]',
+    title: 'text-[#0F233C]',
+    condBg: 'bg-slate-100 text-slate-800',
+    expandBg: 'border-slate-300 text-slate-800 hover:bg-slate-100',
+  },
+};
+
+function renderBadgeIcon(kind: AuxBadge['kind']) {
+  switch (kind) {
+    case 'trap':
+      return <AlertTriangle className="w-3 h-3 shrink-0" />;
+    case 'spss':
+      return <Monitor className="w-3 h-3 shrink-0" />;
+    case 'principle':
+      return <Lightbulb className="w-3 h-3 shrink-0" />;
+    case 'design':
+      return <Compass className="w-3 h-3 shrink-0" />;
+    case 'power':
+      return <Activity className="w-3 h-3 shrink-0" />;
+  }
+}
+
+const BADGE_STYLE: Record<AuxBadge['kind'], string> = {
+  trap: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100',
+  spss: 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100',
+  principle: 'bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100',
+  design: 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100',
+  power: 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100',
+};
+
+const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
+  const cb = React.useContext(CanvasCallbacksContext);
+  const d = data as unknown as DagNodeData;
+  const { spec } = d;
+  const theme = THEME_ACCENT[spec.theme] || THEME_ACCENT.navy;
+  const lvl = LEVEL_STYLES[spec.level];
+
+  const isDashedKnow = spec.level === 'know';
+  const dimClass = d.isDimmedByPath
+    ? 'opacity-20 grayscale-[70%]'
+    : d.isDimmedBySyllabus
+      ? 'opacity-20 grayscale-[80%] hover:opacity-85 hover:grayscale-0'
+      : 'opacity-100';
+
+  const ringClass =
+    d.quizState === 'wrong-flash'
+      ? 'ring-2 ring-rose-600 animate-wrong-shake'
+      : d.quizState === 'solved'
+        ? 'ring-2 ring-emerald-600 shadow-md'
+        : d.quizState === 'target-next'
+          ? 'ring-2 ring-sky-400/80 shadow-md'
+          : d.isSelectedLeaf
+            ? 'ring-2 ring-[#B91C3A] shadow-lg'
+            : d.isInHighlightPath
+              ? 'ring-2 ring-[#B91C3A]/75 shadow-md'
+              : d.isSearchHit
+                ? 'ring-2 ring-amber-500 animate-search-hit'
+                : 'shadow-sm hover:shadow-md';
+
+  const isGateOrEntry = spec.role === 'entry' || spec.role === 'gate';
+
+  return (
+    <div
+      className={`pointer-events-auto relative rounded-xl bg-white border ${theme.border} ${
+        isDashedKnow ? 'border-dashed' : ''
+      } ${ringClass} ${dimClass} transition-all duration-150 overflow-hidden select-none`}
+    >
+      {/* Top or Left Role Rail */}
+      {isGateOrEntry ? (
+        <div className={`h-1.5 w-full ${theme.rail}`} />
+      ) : (
+        <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${theme.rail}`} />
+      )}
+
+      {spec.role !== 'entry' && (
+        <Handle type="target" position={Position.Top} className="!bg-slate-400" />
+      )}
+
+      <div className={`${isGateOrEntry ? 'px-3.5 py-2.5' : 'pl-4 pr-3 py-2.5'}`}>
+        {/* Header row: condition tag + syllabus badge */}
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {d.quizState === 'solved' && (
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            )}
+            {spec.conditionTag && (
+              <span
+                className={`truncate rounded px-1.5 py-0.5 text-[10.5px] font-bold ${theme.condBg}`}
+              >
+                {spec.conditionTag}
+              </span>
+            )}
+          </div>
+          <span
+            className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${lvl.cls}`}
+          >
+            {lvl.label}
+          </span>
+        </div>
+
+        {/* Title & concise subtitle */}
+        <div className={`text-[13.5px] font-extrabold leading-snug ${theme.title}`}>
+          {spec.title}
+        </div>
+        {spec.subtitle && (
+          <div className="mt-1 text-[11.2px] leading-snug text-slate-600">
+            {spec.subtitle}
+          </div>
+        )}
+
+        {/* Concise KaTeX formula well (hidden or masked cleanly) */}
+        {spec.formulaTex && !cb?.quizMode && (
+          <div className="mt-2 rounded-lg border border-slate-200/90 bg-slate-50/90 px-2 py-1.5 dag-katex text-slate-900">
+            <MathTex tex={spec.formulaTex} display masked={cb?.maskMode} />
+          </div>
+        )}
+
+        {/* Optional key-condition mask chips in formula-mask mode */}
+        {cb?.maskMode && !cb?.quizMode && spec.maskKeys && spec.maskKeys.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {spec.maskKeys.map((k) => (
+              <MaskChip key={k} text={k} masked={true} />
+            ))}
+          </div>
+        )}
+
+        {/* Optional lightweight callout (e.g., ANOVA >= 3 groups) */}
+        {spec.callout && !cb?.quizMode && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              cb?.onOpenAux(spec.callout!.topicId);
+            }}
+            className="mt-2 w-full text-left rounded-md border border-amber-300/80 bg-amber-50/90 px-2 py-1 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 transition-colors"
+          >
+            ↳ {spec.callout.text}
+          </button>
+        )}
+
+        {/* Action Footer: Expand toggle + Decoupled Aux Badges + Detail icon */}
+        <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 flex-wrap">
+            {d.hasChildren && !cb?.quizMode && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  cb?.onToggleExpand(spec.id);
+                }}
+                className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold transition-colors ${theme.expandBg}`}
+              >
+                {d.isExpanded ? (
+                  <>
+                    <ChevronUp className="w-3 h-3" /> 收起
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3 h-3" /> 展开 ({spec.childrenIds?.length})
+                  </>
+                )}
+              </button>
+            )}
+
+            {!cb?.quizMode &&
+              spec.auxBadges?.map((b) => (
+                <button
+                  key={b.topicId + b.label}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (b.topicId === '__open_power__') cb?.onOpenPowerSim();
+                    else cb?.onOpenAux(b.topicId);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${BADGE_STYLE[b.kind]}`}
+                >
+                  {renderBadgeIcon(b.kind)}
+                  <span>{b.label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '')}</span>
+                </button>
+              ))}
+          </div>
+
+          {!cb?.quizMode && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                cb?.onOpenDetail(spec.id);
+              }}
+              title="打开右侧详情（例题 + 公式汇总）"
+              className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-sky-700 hover:text-sky-900 ml-auto"
+            >
+              <BookOpen className="w-3 h-3" /> 详析
+            </button>
+          )}
+        </div>
+      </div>
+
+      <Handle type="source" position={Position.Bottom} className="!bg-slate-400" />
+    </div>
+  );
+};
+
+const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
+  const cb = React.useContext(CanvasCallbacksContext);
+  const d = data as unknown as DagNodeData;
+  const { spec, convergenceProfile: prof } = d;
+
+  const isActive = d.isInHighlightPath;
+  const ringClass = isActive
+    ? 'ring-2 ring-[#B91C3A] shadow-lg'
+    : d.isSearchHit
+      ? 'ring-2 ring-amber-500 animate-search-hit'
+      : 'shadow-md';
+
+  const isStatNode = spec.id === 'ht_stat' || spec.id === 'ci_calc';
+  const isPvalNode = spec.id === 'ht_pvalue';
+  const isConclNode = spec.id === 'ht_conclusion' || spec.id === 'ci_interpret';
+
+  return (
+    <div
+      className={`pointer-events-auto relative rounded-xl bg-white border border-slate-300 ${ringClass} overflow-hidden select-none transition-all duration-150`}
+    >
+      <Handle type="target" position={Position.Top} className="!bg-[#0F233C]" />
+
+      {/* Authoritative Dark Navy Telemetry Header */}
+      <div
+        className={`px-3.5 py-2 flex items-center justify-between gap-2 ${
+          isActive ? 'bg-[#9F1239] text-white' : 'bg-[#0F233C] text-white'
+        }`}
+      >
+        <div className="min-w-0">
+          <div className="text-[10px] font-semibold opacity-80">{spec.conditionTag}</div>
+          <div className="text-[13.5px] font-extrabold leading-tight truncate">{spec.title}</div>
+        </div>
+        {prof && (
+          <span className="shrink-0 rounded-full bg-white/15 border border-white/25 px-2 py-0.5 text-[10px] font-bold">
+            {prof.familyLabel}
+          </span>
+        )}
+      </div>
+
+      <div className="px-3.5 py-2.5 text-[11.5px] leading-relaxed text-slate-700">
+        {isStatNode && prof && (
+          <>
+            <div className="text-[11px] font-bold text-slate-600 mb-1 truncate">
+              当前路径：{prof.pathName}
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dag-katex text-slate-900">
+              <MathTex tex={prof.statTex} display masked={cb?.maskMode} />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-bold text-[#2B4EC7]">
+                自由度 / 判据：{prof.dfLabel}
+              </span>
+              {prof.preset && !cb?.quizMode && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    cb?.onOpenValidatorPreset(prof.preset);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md bg-teal-700 text-white px-2 py-0.5 text-[10.5px] font-bold hover:bg-teal-800 transition-colors"
+                >
+                  <Calculator className="w-3 h-3" /> 验证器实算
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        {isPvalNode && prof && (
+          <div className="space-y-1.5">
+            <div className="rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1.5">
+              <span className="font-extrabold text-[#0F233C]">闭卷查表：</span>
+              {prof.pvalueTableGuide}
+            </div>
+            <div className="rounded-md bg-sky-50/80 border border-sky-200 px-2.5 py-1.5">
+              <span className="font-extrabold text-sky-900">SPSS 读表：</span>
+              {prof.pvalueSpssGuide}
+            </div>
+          </div>
+        )}
+
+        {isConclNode && prof && (
+          <div className="space-y-1">
+            <div className="rounded-md bg-rose-50/80 border border-rose-200 px-2.5 py-1 text-rose-950">
+              {prof.conclusionReject}
+            </div>
+            <div className="rounded-md bg-teal-50/80 border border-teal-200 px-2.5 py-1 text-teal-950">
+              {prof.conclusionKeep}
+            </div>
+          </div>
+        )}
+
+        {/* Footer badges */}
+        <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 flex-wrap">
+            {spec.auxBadges?.map((b) => (
+              <button
+                key={b.topicId + b.label}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (b.topicId === '__open_power__') cb?.onOpenPowerSim();
+                  else cb?.onOpenAux(b.topicId);
+                }}
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${BADGE_STYLE[b.kind]}`}
+              >
+                {renderBadgeIcon(b.kind)}
+                <span>{b.label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '')}</span>
+              </button>
+            ))}
+          </div>
+          {!cb?.quizMode && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                cb?.onOpenDetail(spec.id);
+              }}
+              className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-sky-700 hover:text-sky-900 ml-auto"
+            >
+              <BookOpen className="w-3 h-3" /> 详析
+            </button>
+          )}
+        </div>
+      </div>
+
+      {spec.id !== 'ht_conclusion' && spec.id !== 'ci_interpret' && (
+        <Handle type="source" position={Position.Bottom} className="!bg-[#0F233C]" />
+      )}
+    </div>
+  );
+};
+
+const NODE_TYPES = {
+  decisionNode: DecisionNodeComponent,
+  convergeNode: ConvergeNodeComponent,
+};
+
+interface InnerCanvasProps {
+  nodes: import('@xyflow/react').Node<DagNodeData>[];
+  edges: import('@xyflow/react').Edge[];
+  fitTrigger: number;
+  focusNodeId: string | null;
+  focusNonce: number;
+  onNodeClick: (nodeId: string) => void;
+}
+
+const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
+  nodes,
+  edges,
+  fitTrigger,
+  focusNodeId,
+  focusNonce,
+  onNodeClick,
+}) => {
+  const { fitView, setCenter, getNode } = useReactFlow();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      fitView({ padding: 0.14, duration: 320, maxZoom: 1.02, minZoom: 0.25 });
+    }, 45);
+    return () => window.clearTimeout(timer);
+  }, [fitTrigger, fitView]);
+
+  useEffect(() => {
+    if (!focusNodeId || focusNonce === 0) return;
+    const timer = window.setTimeout(() => {
+      const target = getNode(focusNodeId);
+      if (target) {
+        const w = (target.style?.width as number) || 320;
+        const h = target.measured?.height || 150;
+        setCenter(target.position.x + w / 2, target.position.y + h / 2, {
+          zoom: 0.92,
+          duration: 360,
+        });
+      }
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusNodeId, focusNonce, getNode, setCenter]);
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={NODE_TYPES}
+      onNodeClick={(_event, node) => onNodeClick(node.id)}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      elementsSelectable={false}
+      minZoom={0.22}
+      maxZoom={1.75}
+      panOnScroll={false}
+      zoomOnScroll={true}
+      proOptions={{ hideAttribution: true }}
+      fitView
+      fitViewOptions={{ padding: 0.14, maxZoom: 1.02 }}
+    >
+      <Background
+        variant={BackgroundVariant.Dots}
+        gap={24}
+        size={1.2}
+        color="#cbd5e1"
+      />
+      <MiniMap
+        position="bottom-left"
+        pannable
+        zoomable
+        maskColor="rgba(15, 35, 60, 0.08)"
+        nodeStrokeWidth={2}
+        style={{
+          backgroundColor: 'rgba(255,255,255,0.94)',
+          border: '1px solid #cbd5e1',
+          borderRadius: 10,
+          width: 158,
+          height: 108,
+        }}
+        nodeColor={(n) => {
+          const nd = n.data as unknown as DagNodeData | undefined;
+          if (nd?.isInHighlightPath) return '#B91C3A';
+          switch (nd?.spec?.theme) {
+            case 'quant':
+              return '#2B4EC7';
+            case 'qual':
+              return '#C44914';
+            case 'est':
+              return '#0D7A6F';
+            case 'warn':
+              return '#D97706';
+            default:
+              return '#0F233C';
+          }
+        }}
+      />
+      <Controls showInteractive={false} position="bottom-right" />
+    </ReactFlow>
+  );
+};
+
+interface DecisionCanvasProps {
+  nodes: import('@xyflow/react').Node<DagNodeData>[];
+  edges: import('@xyflow/react').Edge[];
+  fitTrigger: number;
+  focusNodeId: string | null;
+  focusNonce: number;
+  callbacks: CanvasCallbacks;
+}
+
+export const DecisionCanvas: React.FC<DecisionCanvasProps> = ({
+  nodes,
+  edges,
+  fitTrigger,
+  focusNodeId,
+  focusNonce,
+  callbacks,
+}) => {
+  const memoCb = useMemo(() => callbacks, [callbacks]);
+
+  return (
+    <CanvasCallbacksContext.Provider value={memoCb}>
+      <div className="w-full h-full relative">
+        <ReactFlowProvider>
+          <FlowCanvasInner
+            nodes={nodes}
+            edges={edges}
+            fitTrigger={fitTrigger}
+            focusNodeId={focusNodeId}
+            focusNonce={focusNonce}
+            onNodeClick={callbacks.onNodeClick}
+          />
+        </ReactFlowProvider>
+      </div>
+    </CanvasCallbacksContext.Provider>
+  );
+};
