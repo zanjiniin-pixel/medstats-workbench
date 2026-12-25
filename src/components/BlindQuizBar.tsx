@@ -13,6 +13,7 @@ import type { QuizQuestion } from '../data/types';
 import { HYPOTHESIS_NODE_MAP } from '../data/hypothesisTree';
 import { CI_NODE_MAP } from '../data/ciTree';
 import type { PresetKey } from '../stats/presets';
+import { RichMathText } from './MathTex';
 
 export type QuizScope = 'all' | 'hypothesis' | 'ci';
 
@@ -131,7 +132,7 @@ export const BlindQuizBar: React.FC<BlindQuizBarProps> = ({
           >
             {isCi ? '参数估计题' : '假设检验题'}
           </span>
-          {question.stem}
+          <RichMathText text={question.stem} />
         </div>
 
         {/* Progress Breadcrumb */}
@@ -144,7 +145,7 @@ export const BlindQuizBar: React.FC<BlindQuizBarProps> = ({
             <React.Fragment key={nid}>
               <span className="text-slate-400">→</span>
               <span className="rounded bg-emerald-100 border border-emerald-300 px-2 py-0.5 font-bold text-emerald-900">
-                ✓ {nodeMap[nid]?.title}
+                ✓ <RichMathText text={nodeMap[nid]?.title ?? ''} />
               </span>
             </React.Fragment>
           ))}
@@ -162,7 +163,9 @@ export const BlindQuizBar: React.FC<BlindQuizBarProps> = ({
         {wrongFeedback && !isCompleted && (
           <div className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs text-rose-900 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
-            <div className="font-semibold">{wrongFeedback}</div>
+            <div className="font-semibold">
+              <RichMathText text={wrongFeedback} />
+            </div>
           </div>
         )}
 
@@ -195,12 +198,14 @@ export const BlindQuizBar: React.FC<BlindQuizBarProps> = ({
             </div>
             <ul className="space-y-0.5 pl-1 text-[11.8px]">
               {question.successRubric.map((line, i) => (
-                <li key={i}>{line}</li>
+                <li key={i}>
+                  <RichMathText text={line} />
+                </li>
               ))}
             </ul>
             {question.trapTakeaway && (
               <div className="text-[11.5px] font-bold text-teal-900 pt-0.5">
-                💡 延伸提示：{question.trapTakeaway}
+                💡 延伸提示：<RichMathText text={question.trapTakeaway} />
               </div>
             )}
           </div>

@@ -17,6 +17,7 @@ import {
 } from '../data/ciTree';
 import { AUX_TOPICS } from '../data/auxTopics';
 import { QUIZ_BANK } from '../data/quizBank';
+import { formatRichMathNodes } from '../components/MathTex';
 import { buildVerticalDiamondGraph, computeCausalPath } from './dagreLayout';
 
 function expandAll(nodes: typeof HYPOTHESIS_NODES): Record<string, boolean> {
@@ -215,5 +216,15 @@ describe('Vertical diamond DAG layout & 2022 syllabus invariants', () => {
     const pairedNode = rfNodes.find((n) => n.id === 'ht_paired_t');
     expect(pairedNode?.data.quizState).toBe('target-next');
     expect(pairedNode?.data.isDimmedByPath).toBe(false);
+  });
+
+  it('formats inline prose statistical symbols cleanly without raw underscore/caret leaks', () => {
+    const sample = 't_(0.05/2, 24) = 2.064，S_X̄ = S/√n，S_(X̄₁−X̄₂)，χ²_c，T_min，α_总 = 1 − 0.95^m，t\'_α';
+    const nodes = formatRichMathNodes(sample);
+    // All raw ASCII math underscores and ^m should be transformed into React elements
+    const rawStrings = nodes.filter((n): n is string => typeof n === 'string').join('');
+    expect(rawStrings).not.toContain('_');
+    expect(rawStrings).not.toContain('^m');
+    expect(nodes.length).toBeGreaterThan(8);
   });
 });

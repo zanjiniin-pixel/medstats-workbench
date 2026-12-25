@@ -15,6 +15,7 @@ import {
   type VarOpt,
 } from '../stats/presets';
 import { runStatEngine, type PlotSpec } from '../stats/engine';
+import { RichMathText } from './MathTex';
 
 interface ValidatorModalProps {
   open: boolean;
@@ -608,7 +609,9 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                 {(mode === 'mean_ci' || mode === 'mean_test') && (
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-bold text-slate-600">样本均数 X̄</span>
+                      <span className="text-[11px] font-bold text-slate-600">
+                        <RichMathText text="样本均数 X̄" />
+                      </span>
                       <input
                         type="number"
                         step="any"
@@ -750,7 +753,9 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                     {twoTSub === 'pair' ? (
                       <div className="grid grid-cols-2 gap-2">
                         <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">差值均数 d̄</span>
+                          <span className="text-[11px] font-bold text-slate-600">
+                            <RichMathText text="差值均数 d̄" />
+                          </span>
                           <input
                             type="number"
                             step="any"
@@ -760,7 +765,9 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                           />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-bold text-slate-600">差值标准差 S_d</span>
+                          <span className="text-[11px] font-bold text-slate-600">
+                            <RichMathText text="差值标准差 S_d" />
+                          </span>
                           <input
                             type="number"
                             step="any"
@@ -816,7 +823,9 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                           ] as const
                         ).map(([k, lbl]) => (
                           <label key={k} className="flex flex-col gap-1">
-                            <span className="text-[11px] font-bold text-slate-600">{lbl}</span>
+                            <span className="text-[11px] font-bold text-slate-600">
+                              <RichMathText text={lbl} />
+                            </span>
                             <input
                               type="number"
                               step={k === 'n1' || k === 'n2' ? '1' : 'any'}
@@ -1168,19 +1177,20 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                   <b className="font-mono-num">{result.indTInfo.pF.toFixed(4)}</b>) →{' '}
                   {result.indTInfo.equalVar ? (
                     <b className="text-teal-800">
-                      采用合并方差 t 检验（ν = {result.indTInfo.dfEq}，S_c² ={' '}
-                      {result.indTInfo.sc2.toFixed(3)}）
+                      采用合并方差 t 检验（ν = {result.indTInfo.dfEq}，
+                      <RichMathText text="S_c²" /> = {result.indTInfo.sc2.toFixed(3)}）
                     </b>
                   ) : (
                     <span className="text-rose-800 font-bold">
-                      方差不齐！改用 t&apos; 检验｜手算 Cochran &amp; Cox t&apos;_α ={' '}
-                      {result.indTInfo.tCoxCrit.toFixed(3)} ｜ SPSS Satterthwaite ν&apos; ={' '}
-                      {result.indTInfo.dfUn.toFixed(2)}
+                      方差不齐！改用 t&apos; 检验｜手算 Cochran &amp; Cox{' '}
+                      <RichMathText text="t'_α" /> = {result.indTInfo.tCoxCrit.toFixed(3)} ｜ SPSS
+                      Satterthwaite ν&apos; = {result.indTInfo.dfUn.toFixed(2)}
                     </span>
                   )}
                   {result.indTInfo.preGrayZone && (
                     <div className="mt-1 text-amber-800 font-bold">
-                      ⚠️ 预检验灰区 (0.05 &lt; P_F ≤ 0.10)：教材保守取 α=0.10 判不齐 (t&apos;)，SPSS 常用 α=0.05 判齐 (t)！
+                      ⚠️ 预检验灰区 (0.05 &lt; <RichMathText text="P_F" /> ≤ 0.10)：教材保守取
+                      α=0.10 判不齐 (t&apos;)，SPSS 常用 α=0.05 判齐 (t)！
                     </div>
                   )}
                 </div>
@@ -1254,8 +1264,9 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                       </div>
                       <div>
                         样本率 p = {result.rateInfo.x}/{result.rateInfo.n} ={' '}
-                        <b className="font-mono-num">{(result.rateInfo.p * 100).toFixed(2)}%</b>；率标准误
-                        S_p = <b className="font-mono-num">{result.rateInfo.sp.toFixed(4)}</b>
+                        <b className="font-mono-num">{(result.rateInfo.p * 100).toFixed(2)}%</b>
+                        ；率标准误 <RichMathText text="S_p" /> ={' '}
+                        <b className="font-mono-num">{result.rateInfo.sp.toFixed(4)}</b>
                       </div>
                       <div className="mt-1 text-sm font-extrabold font-mono-num text-[#0F233C]">
                         {result.pctLabel} CI = ({(result.ciLower! * 100).toFixed(2)}%,{' '}
@@ -1411,7 +1422,7 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                           </tbody>
                         </table>
                         <div className="mt-1 text-[11px] font-mono-num">
-                          n = <b>{result.chi2IndInfo.nTot}</b>，T_min ={' '}
+                          n = <b>{result.chi2IndInfo.nTot}</b>，<RichMathText text="T_min" /> ={' '}
                           <b>{result.chi2IndInfo.minT.toFixed(2)}</b>
                         </div>
                       </div>
@@ -1419,7 +1430,10 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                         <div className="space-y-1">
                           <div className="font-extrabold text-rose-900">⚖️ 三档铁律判定</div>
                           <div>
-                            必选方法：<b>{result.chi2IndInfo.tierName}</b>
+                            必选方法：
+                            <b>
+                              <RichMathText text={result.chi2IndInfo.tierName} />
+                            </b>
                           </div>
                           {result.chi2IndInfo.tier === 'fisher' ? (
                             <div className="font-mono-num">
@@ -1457,8 +1471,8 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                         </div>
                         <div className="font-mono-num">
                           b + c = <b>{result.mcNemarInfo.bc}</b> ｜ 基本 χ² ={' '}
-                          {result.mcNemarInfo.chiBase.toFixed(3)} ｜ 校正 χ²_c ={' '}
-                          {result.mcNemarInfo.chiCorr.toFixed(3)}
+                          {result.mcNemarInfo.chiBase.toFixed(3)} ｜ 校正{' '}
+                          <RichMathText text="χ²_c" /> = {result.mcNemarInfo.chiCorr.toFixed(3)}
                         </div>
                         <div className="text-violet-800 font-bold font-mono-num">
                           精确二项双侧 P {fmtP(result.mcNemarInfo.pBinom)}
@@ -1470,9 +1484,14 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                             ⚖️ McNemar 结论（差异性非一致！）
                           </div>
                           <div className="font-mono-num">
-                            {result.mcNemarInfo.mcExactBinom
-                              ? `精确二项 (b+c=${result.mcNemarInfo.bc}<25)：P ${fmtP(result.mcNemarInfo.pBinom)}`
-                              : `${result.statLabel} = ${result.statValue!.toFixed(3)} | P ${fmtP(result.pValue!)}`}
+                            {result.mcNemarInfo.mcExactBinom ? (
+                              `精确二项 (b+c=${result.mcNemarInfo.bc}<25)：P ${fmtP(result.mcNemarInfo.pBinom)}`
+                            ) : (
+                              <>
+                                <RichMathText text={result.statLabel ?? 'χ²'} /> ={' '}
+                                {result.statValue!.toFixed(3)} | P {fmtP(result.pValue!)}
+                              </>
+                            )}
                           </div>
                         </div>
                         <div

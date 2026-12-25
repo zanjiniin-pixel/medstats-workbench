@@ -3,7 +3,7 @@ import { ArrowLeftRight, Calculator, AlertTriangle, CheckCircle2, Sparkles } fro
 import { EQUIV_PAIR_ROWS } from '../data/equivalenceData';
 import { MathLib, fmtP } from '../stats/mathLib';
 import type { PresetKey, TailType } from '../stats/presets';
-import { MathTex } from './MathTex';
+import { MathTex, RichMathText } from './MathTex';
 
 interface EquivalenceWorkbenchProps {
   maskMode: boolean;
@@ -135,7 +135,9 @@ export const EquivalenceWorkbench: React.FC<EquivalenceWorkbenchProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
                 <label className="bg-white rounded-lg border border-slate-200 px-2.5 py-1.5">
                   <div className="flex justify-between font-bold text-slate-700">
-                    <span>样本均数 X̄</span>
+                    <span>
+                      样本均数 <RichMathText text="X̄" />
+                    </span>
                     <span className="font-mono-num text-[#2B4EC7]">{xbar.toFixed(1)}</span>
                   </div>
                   <input
@@ -296,10 +298,10 @@ export const EquivalenceWorkbench: React.FC<EquivalenceWorkbenchProps> = ({
                 <div className="flex items-center justify-between flex-wrap gap-2 mb-3 pb-2 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <span className="rounded-md bg-[#0F233C] text-white px-2 py-0.5 text-xs font-extrabold">
-                      {row.scenario}
+                      <RichMathText text={row.scenario} />
                     </span>
                     <span className="rounded-md bg-violet-50 border border-violet-200 text-violet-800 px-2 py-0.5 text-[11px] font-bold">
-                      无效基准值：{row.nullValue}
+                      无效基准值：<RichMathText text={row.nullValue} />
                     </span>
                   </div>
                   <button
@@ -316,13 +318,15 @@ export const EquivalenceWorkbench: React.FC<EquivalenceWorkbenchProps> = ({
                   <div className="md:col-span-5 rounded-xl border border-teal-200 bg-teal-50/40 p-3 flex flex-col justify-between">
                     <div>
                       <div className="text-xs font-extrabold text-teal-900 mb-1.5">
-                        左翼 · {row.ciTitle}
+                        左翼 · <RichMathText text={row.ciTitle} />
                       </div>
                       <div className="rounded-lg bg-white border border-teal-200/80 px-2.5 py-1.5 mb-2">
                         <MathTex tex={row.ciTex} display masked={maskMode} />
                       </div>
                     </div>
-                    <div className="text-[11.5px] font-semibold text-teal-900">{row.ciRule}</div>
+                    <div className="text-[11.5px] font-semibold text-teal-900">
+                      <RichMathText text={row.ciRule} />
+                    </div>
                   </div>
 
                   {/* Center Bridge Icon */}
@@ -336,21 +340,21 @@ export const EquivalenceWorkbench: React.FC<EquivalenceWorkbenchProps> = ({
                   <div className="md:col-span-5 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 flex flex-col justify-between">
                     <div>
                       <div className="text-xs font-extrabold text-indigo-900 mb-1.5">
-                        右翼 · {row.testTitle}
+                        右翼 · <RichMathText text={row.testTitle} />
                       </div>
                       <div className="rounded-lg bg-white border border-indigo-200/80 px-2.5 py-1.5 mb-2">
                         <MathTex tex={row.testTex} display masked={maskMode} />
                       </div>
                     </div>
                     <div className="text-[11.5px] font-semibold text-indigo-900">
-                      {row.testRule}
+                      <RichMathText text={row.testRule} />
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-2.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5">
                   <b className="text-sky-800">SPSS 同步提示：</b>
-                  {row.spssNote}
+                  <RichMathText text={row.spssNote} />
                 </div>
               </div>
             ))}

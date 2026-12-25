@@ -3,7 +3,7 @@ import { X, Calculator, AlertTriangle, BookOpen, Compass, Sparkles } from 'lucid
 import type { AuxTopic, NodeDetail, SyllabusLevel, TreeNodeSpec } from '../data/types';
 import { AUX_TOPICS } from '../data/auxTopics';
 import type { PresetKey } from '../stats/presets';
-import { MathTex } from './MathTex';
+import { MathTex, RichMathText } from './MathTex';
 
 export type DrawerTarget =
   | { kind: 'node'; node: TreeNodeSpec }
@@ -71,9 +71,13 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               >
                 {LEVEL_META[level].text}
               </span>
-              <span className="text-[11px] font-bold text-sky-800">{tag}</span>
+              <span className="text-[11px] font-bold text-sky-800">
+                <RichMathText text={tag} />
+              </span>
             </div>
-            <h2 className="text-[16px] font-extrabold text-[#0F233C] leading-snug">{title}</h2>
+            <h2 className="text-[16px] font-extrabold text-[#0F233C] leading-snug">
+              <RichMathText text={title} />
+            </h2>
           </div>
           <button
             type="button"
@@ -145,7 +149,9 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               <div className="text-xs font-extrabold text-sky-900 mb-1.5">📌 速记核心要点</div>
               <ul className="list-disc pl-4 space-y-1 text-[12.5px] text-slate-800">
                 {target.topic.summaryPoints.map((pt, i) => (
-                  <li key={i}>{pt}</li>
+                  <li key={i}>
+                    <RichMathText text={pt} />
+                  </li>
                 ))}
               </ul>
             </div>
@@ -157,7 +163,9 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               <BookOpen className="w-3.5 h-3.5 text-sky-700" />
               底层逻辑与核心原理
             </div>
-            <p>{detail.principle}</p>
+            <p>
+              <RichMathText text={detail.principle} />
+            </p>
           </div>
 
           {/* 2. Caliber & SPSS */}
@@ -166,7 +174,9 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               <Compass className="w-3.5 h-3.5 text-violet-700" />
               考纲定位与本校口径 / SPSS 提示
             </div>
-            <p>{detail.caliber}</p>
+            <p>
+              <RichMathText text={detail.caliber} />
+            </p>
           </div>
 
           {/* 3. Worked Example */}
@@ -180,11 +190,13 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 <span className="inline-block rounded-full bg-teal-700 text-white text-[10.5px] font-bold px-2 py-0.5 mr-1.5">
                   {detail.workedExample.badge}
                 </span>
-                <span className="font-extrabold text-[#0F233C]">{detail.workedExample.title}</span>
+                <span className="font-extrabold text-[#0F233C]">
+                  <RichMathText text={detail.workedExample.title} />
+                </span>
               </div>
               <div className="rounded-lg bg-white border border-teal-200/80 p-2.5 text-[12.4px] mb-2.5">
                 <b className="text-teal-900">【题干】</b>
-                {detail.workedExample.problem}
+                <RichMathText text={detail.workedExample.problem} />
               </div>
               <div className="space-y-2">
                 {detail.workedExample.steps.map((st, idx) => (
@@ -193,9 +205,11 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                     className="rounded-r-lg bg-white/95 border-l-[3px] border-teal-600 px-3 py-2 text-[12.3px]"
                   >
                     <div className="font-extrabold text-teal-900 text-[11.8px] mb-0.5">
-                      {st.head}
+                      <RichMathText text={st.head} />
                     </div>
-                    <div>{st.body}</div>
+                    <div>
+                      <RichMathText text={st.body} />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -221,7 +235,9 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               <AlertTriangle className="w-3.5 h-3.5 text-rose-700" />
               考场高频排雷红线
             </div>
-            <p className="text-rose-950">{detail.trap}</p>
+            <p className="text-rose-950">
+              <RichMathText text={detail.trap} />
+            </p>
           </div>
 
           {/* 5. Formulas Summary (KaTeX) */}
@@ -236,13 +252,15 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   className="rounded-lg bg-white border border-indigo-200/80 p-2.5 drawer-katex"
                 >
                   <div className="text-[11.5px] font-extrabold text-indigo-900 mb-1">
-                    {fm.label}
+                    <RichMathText text={fm.label} />
                   </div>
                   <div className="rounded-md bg-slate-50 border border-indigo-100 px-2 py-1.5">
                     <MathTex tex={fm.tex} display masked={maskMode} />
                   </div>
                   {fm.note && (
-                    <div className="mt-1 text-[11.3px] text-slate-600">{fm.note}</div>
+                    <div className="mt-1 text-[11.3px] text-slate-600">
+                      <RichMathText text={fm.note} />
+                    </div>
                   )}
                 </div>
               ))}

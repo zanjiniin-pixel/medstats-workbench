@@ -5,6 +5,7 @@ import {
   Controls,
   Handle,
   MiniMap,
+  PanOnScrollMode,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -26,7 +27,9 @@ import {
 import type { AuxBadge, SyllabusLevel } from '../data/types';
 import type { DagNodeData } from '../layout/dagreLayout';
 import type { PresetKey } from '../stats/presets';
-import { MathTex, MaskChip } from './MathTex';
+import { MathTex, MaskChip, RichMathText } from './MathTex';
+
+export type CanvasScrollMode = 'pan' | 'zoom';
 
 export interface CanvasCallbacks {
   onNodeClick: (nodeId: string) => void;
@@ -187,7 +190,7 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
               <span
                 className={`truncate rounded px-1.5 py-0.5 text-[10.5px] font-bold ${theme.condBg}`}
               >
-                {spec.conditionTag}
+                <RichMathText text={spec.conditionTag} />
               </span>
             )}
           </div>
@@ -200,11 +203,11 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
 
         {/* Title & concise subtitle */}
         <div className={`text-[13.5px] font-extrabold leading-snug ${theme.title}`}>
-          {spec.title}
+          <RichMathText text={spec.title} />
         </div>
         {spec.subtitle && (
           <div className="mt-1 text-[11.2px] leading-snug text-slate-600">
-            {spec.subtitle}
+            <RichMathText text={spec.subtitle} />
           </div>
         )}
 
@@ -236,7 +239,7 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
             }}
             className="mt-2 w-full text-left rounded-md border border-amber-300/80 bg-amber-50/90 px-2 py-1 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 transition-colors"
           >
-            ↳ {spec.callout.text}
+            ↳ <RichMathText text={spec.callout.text} />
           </button>
         )}
 
@@ -338,8 +341,12 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
         }`}
       >
         <div className="min-w-0">
-          <div className="text-[10px] font-semibold opacity-80">{spec.conditionTag}</div>
-          <div className="text-[13.5px] font-extrabold leading-tight truncate">{spec.title}</div>
+          <div className="text-[10px] font-semibold opacity-80">
+            {spec.conditionTag ? <RichMathText text={spec.conditionTag} /> : null}
+          </div>
+          <div className="text-[13.5px] font-extrabold leading-tight truncate">
+            <RichMathText text={spec.title} />
+          </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <span
@@ -359,14 +366,14 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
         {isStatNode && prof && (
           <>
             <div className="text-[11px] font-bold text-slate-600 mb-1 truncate">
-              当前路径：{prof.pathName}
+              当前路径：<RichMathText text={prof.pathName} />
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dag-katex text-slate-900">
               <MathTex tex={prof.statTex} display masked={cb?.maskMode} />
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[11px] font-bold text-[#2B4EC7]">
-                自由度 / 判据：{prof.dfLabel}
+                自由度 / 判据：<RichMathText text={prof.dfLabel} />
               </span>
               {prof.preset && !cb?.quizMode && (
                 <button
@@ -390,13 +397,13 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
               <span className="font-extrabold text-[#0F233C]">
                 {spec.id === 'ci_interpret' ? '查表 / 常数：' : '闭卷查表：'}
               </span>
-              {prof.pvalueTableGuide}
+              <RichMathText text={prof.pvalueTableGuide} />
             </div>
             <div className="rounded-md bg-sky-50/80 border border-sky-200 px-2.5 py-1.5">
               <span className="font-extrabold text-sky-900">
                 {spec.id === 'ci_interpret' ? 'SPSS Explore：' : 'SPSS 读表：'}
               </span>
-              {prof.pvalueSpssGuide}
+              <RichMathText text={prof.pvalueSpssGuide} />
             </div>
           </div>
         )}
@@ -404,10 +411,10 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
         {isConclNode && prof && (
           <div className="space-y-1">
             <div className="rounded-md bg-rose-50/80 border border-rose-200 px-2.5 py-1 text-rose-950">
-              {prof.conclusionReject}
+              <RichMathText text={prof.conclusionReject} />
             </div>
             <div className="rounded-md bg-teal-50/80 border border-teal-200 px-2.5 py-1 text-teal-950">
-              {prof.conclusionKeep}
+              <RichMathText text={prof.conclusionKeep} />
             </div>
           </div>
         )}
@@ -465,6 +472,8 @@ interface InnerCanvasProps {
   fitTrigger: number;
   focusNodeId: string | null;
   focusNonce: number;
+  scrollMode: CanvasScrollMode;
+  keyboardActive: boolean;
   onNodeClick: (nodeId: string) => void;
 }
 
@@ -474,9 +483,11 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   fitTrigger,
   focusNodeId,
   focusNonce,
+  scrollMode,
+  keyboardActive,
   onNodeClick,
 }) => {
-  const { fitView, setCenter, getNode } = useReactFlow();
+  const { fitView, setCenter, getNode, zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -501,6 +512,40 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
     return () => window.clearTimeout(timer);
   }, [focusNodeId, focusNonce, getNode, setCenter]);
 
+  // Smooth keyboard navigation on the canvas: +/- zoom, Arrow keys pan
+  useEffect(() => {
+    if (!keyboardActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        zoomIn({ duration: 160 });
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        zoomOut({ duration: 160 });
+      } else if (
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight'
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 260 : 140;
+        const vp = getViewport();
+        const dx = e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0;
+        const dy = e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0;
+        setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, { duration: 140 });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [keyboardActive, zoomIn, zoomOut, getViewport, setViewport]);
+
+  const isPanScroll = scrollMode === 'pan';
+
   return (
     <ReactFlow
       nodes={nodes}
@@ -512,8 +557,15 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
       elementsSelectable={false}
       minZoom={0.22}
       maxZoom={1.75}
-      panOnScroll={false}
-      zoomOnScroll={true}
+      panOnDrag={true}
+      panOnScroll={isPanScroll}
+      panOnScrollMode={PanOnScrollMode.Free}
+      panOnScrollSpeed={0.95}
+      zoomOnScroll={!isPanScroll}
+      zoomOnPinch={true}
+      zoomOnDoubleClick={false}
+      paneClickDistance={6}
+      panActivationKeyCode="Space"
       proOptions={{ hideAttribution: true }}
       fitView
       fitViewOptions={{ padding: 0.14, maxZoom: 1.02 }}
@@ -565,6 +617,8 @@ interface DecisionCanvasProps {
   fitTrigger: number;
   focusNodeId: string | null;
   focusNonce: number;
+  scrollMode: CanvasScrollMode;
+  keyboardActive: boolean;
   callbacks: CanvasCallbacks;
 }
 
@@ -574,6 +628,8 @@ export const DecisionCanvas: React.FC<DecisionCanvasProps> = ({
   fitTrigger,
   focusNodeId,
   focusNonce,
+  scrollMode,
+  keyboardActive,
   callbacks,
 }) => {
   const memoCb = useMemo(() => callbacks, [callbacks]);
@@ -588,6 +644,8 @@ export const DecisionCanvas: React.FC<DecisionCanvasProps> = ({
             fitTrigger={fitTrigger}
             focusNodeId={focusNodeId}
             focusNonce={focusNonce}
+            scrollMode={scrollMode}
+            keyboardActive={keyboardActive}
             onNodeClick={callbacks.onNodeClick}
           />
         </ReactFlowProvider>

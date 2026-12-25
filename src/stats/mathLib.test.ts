@@ -1,11 +1,14 @@
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { MathLib, fmtP, fmtSpssSig } from './mathLib';
 import { DEFAULT_CALC_VALUES, PRESET_LIST } from './presets';
 import { runStatEngine } from './engine';
+
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 interface LegacyMathLib {
   lnGamma: (z: number) => number;
@@ -25,76 +28,94 @@ interface LegacyMathLib {
   fmtP: (p: number) => string;
 }
 
-function loadLegacyMathLib(): LegacyMathLib {
-  const htmlPath = path.resolve(process.cwd(), '5_6_8.html');
+function loadLegacyMathLib(): LegacyMathLib | null {
+  const htmlPath = path.resolve(PROJECT_ROOT, '5_6_8.html');
   let html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
   let start = html.indexOf('var MathLib = (function() {');
   let end = html.indexOf('function fmtSpssSig(p)');
   if (start === -1 || end === -1) {
-    // Fallback to immutable Git baseline v0-baseline after 5_6_8.html has been upgraded
-    html = execSync('git show v0-baseline:5_6_8.html', {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-      maxBuffer: 10 * 1024 * 1024,
-    });
-    start = html.indexOf('var MathLib = (function() {');
-    end = html.indexOf('function fmtSpssSig(p)');
+    try {
+      // Fallback to immutable Git baseline v0-baseline after 5_6_8.html has been upgraded
+      html = execSync('git show v0-baseline:5_6_8.html', {
+        cwd: PROJECT_ROOT,
+        encoding: 'utf8',
+        maxBuffer: 10 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      start = html.indexOf('var MathLib = (function() {');
+      end = html.indexOf('function fmtSpssSig(p)');
+    } catch {
+      return null;
+    }
   }
-  if (start === -1 || end === -1) {
-    throw new Error('Could not locate legacy MathLib in 5_6_8.html or v0-baseline');
-  }
+  if (start === -1 || end === -1) return null;
   const snippet = html.slice(start, end) + '\nMathLib;';
   return vm.runInNewContext(snippet) as LegacyMathLib;
 }
 
-describe('MathLib 100% lossless parity with original 5_6_8.html', () => {
+describe('MathLib 100% lossless parity & analytical accuracy', () => {
   const legacy = loadLegacyMathLib();
 
-  it('matches every core distribution function to machine precision', () => {
-    for (const z of [-3.5, -1.96, 0, 1.645, 2.58]) {
-      expect(MathLib.normPdf(z)).toBeCloseTo(legacy.normPdf(z), 12);
-      expect(MathLib.normCdf(z)).toBeCloseTo(legacy.normCdf(z), 12);
-    }
-    for (const p of [0.005, 0.025, 0.05, 0.95, 0.975, 0.995]) {
-      expect(MathLib.normInv(p)).toBeCloseTo(legacy.normInv(p), 12);
-    }
-    for (const [t, df] of [
-      [2.064, 24],
-      [1.94, 59],
-      [-7.522, 199],
-      [3.738, 11],
-      [7.018, 14.69],
-    ]) {
-      expect(MathLib.tPdf(t, df)).toBeCloseTo(legacy.tPdf(t, df), 12);
-      expect(MathLib.tCdf(t, df)).toBeCloseTo(legacy.tCdf(t, df), 12);
-    }
-    for (const df of [9, 11, 14.69, 24, 28, 59, 149, 199]) {
-      expect(MathLib.tInv(0.975, df)).toBeCloseTo(legacy.tInv(0.975, df), 12);
-      expect(MathLib.tInv(0.95, df)).toBeCloseTo(legacy.tInv(0.95, df), 12);
-    }
-    expect(MathLib.fCdf(5.402, 11, 12)).toBeCloseTo(legacy.fCdf(5.402, 11, 12), 12);
-    expect(MathLib.fCdf(1.138, 14, 14)).toBeCloseTo(legacy.fCdf(1.138, 14, 14), 12);
-    for (const [x, df] of [
-      [3.841, 1],
-      [4.835, 1],
-      [8.139, 2],
-      [13.868, 2],
-    ]) {
-      expect(MathLib.chi2Pdf(x, df)).toBeCloseTo(legacy.chi2Pdf(x, df), 12);
-      expect(MathLib.chi2Cdf(x, df)).toBeCloseTo(legacy.chi2Cdf(x, df), 12);
-      expect(MathLib.chi2Inv(0.95, df)).toBeCloseTo(legacy.chi2Inv(0.95, df), 12);
-    }
+  it('matches exact analytical benchmarks and v0-baseline to machine precision when git is present', () => {
+    // Independent analytical golden checks (passes even in clean non-git exports)
+    expect(MathLib.normInv(0.975)).toBeCloseTo(1.959964, 5);
+    expect(MathLib.normInv(0.95)).toBeCloseTo(1.644854, 5);
+    expect(MathLib.normInv(0.995)).toBeCloseTo(2.575829, 5);
+    expect(MathLib.tInv(0.975, 24)).toBeCloseTo(2.063899, 5);
+    expect(MathLib.tInv(0.975, 11)).toBeCloseTo(2.200985, 5);
+    expect(MathLib.chi2Inv(0.95, 1)).toBeCloseTo(3.841459, 5);
+    expect(MathLib.chi2Inv(0.99, 1)).toBeCloseTo(6.634897, 5);
+    expect(MathLib.chi2Inv(0.95, 2)).toBeCloseTo(5.991465, 5);
+    expect(2 * (1 - MathLib.fCdf(5.402, 11, 12))).toBeCloseTo(0.00712, 4);
 
-    const fNew = MathLib.fisher2x2(1, 7, 6, 3);
-    const fOld = legacy.fisher2x2(1, 7, 6, 3);
-    expect(fNew.pObs).toBeCloseTo(fOld.pObs, 12);
-    expect(fNew.pTwo).toBeCloseTo(fOld.pTwo, 12);
-
-    expect(MathLib.binomTwoSided(18, 4)).toBeCloseTo(legacy.binomTwoSided(18, 4), 12);
-    expect(MathLib.binomTwoSided(15, 15)).toBeCloseTo(legacy.binomTwoSided(15, 15), 12);
+    const fGolden = MathLib.fisher2x2(1, 7, 6, 3);
+    expect(fGolden.pObs).toBeCloseTo(672 / 19448, 8);
+    expect(fGolden.pTwo).toBeCloseTo((672 + 36 + 252 + 8) / 19448, 8);
+    expect(MathLib.binomTwoSided(18, 4)).toBeCloseTo(0.004344, 5);
     expect(fmtP(0.0002)).toBe('< 0.001');
     expect(fmtSpssSig(0.0002)).toBe('.000');
     expect(fmtSpssSig(0.042)).toBe('.042');
+
+    if (legacy) {
+      for (const z of [-3.5, -1.96, 0, 1.645, 2.58]) {
+        expect(MathLib.normPdf(z)).toBeCloseTo(legacy.normPdf(z), 12);
+        expect(MathLib.normCdf(z)).toBeCloseTo(legacy.normCdf(z), 12);
+      }
+      for (const p of [0.005, 0.025, 0.05, 0.95, 0.975, 0.995]) {
+        expect(MathLib.normInv(p)).toBeCloseTo(legacy.normInv(p), 12);
+      }
+      for (const [t, df] of [
+        [2.064, 24],
+        [1.94, 59],
+        [-7.522, 199],
+        [3.738, 11],
+        [7.018, 14.69],
+      ]) {
+        expect(MathLib.tPdf(t, df)).toBeCloseTo(legacy.tPdf(t, df), 12);
+        expect(MathLib.tCdf(t, df)).toBeCloseTo(legacy.tCdf(t, df), 12);
+      }
+      for (const df of [9, 11, 14.69, 24, 28, 59, 149, 199]) {
+        expect(MathLib.tInv(0.975, df)).toBeCloseTo(legacy.tInv(0.975, df), 12);
+        expect(MathLib.tInv(0.95, df)).toBeCloseTo(legacy.tInv(0.95, df), 12);
+      }
+      expect(MathLib.fCdf(5.402, 11, 12)).toBeCloseTo(legacy.fCdf(5.402, 11, 12), 12);
+      expect(MathLib.fCdf(1.138, 14, 14)).toBeCloseTo(legacy.fCdf(1.138, 14, 14), 12);
+      for (const [x, df] of [
+        [3.841, 1],
+        [4.835, 1],
+        [8.139, 2],
+        [13.868, 2],
+      ]) {
+        expect(MathLib.chi2Pdf(x, df)).toBeCloseTo(legacy.chi2Pdf(x, df), 12);
+        expect(MathLib.chi2Cdf(x, df)).toBeCloseTo(legacy.chi2Cdf(x, df), 12);
+        expect(MathLib.chi2Inv(0.95, df)).toBeCloseTo(legacy.chi2Inv(0.95, df), 12);
+      }
+      const fOld = legacy.fisher2x2(1, 7, 6, 3);
+      expect(fGolden.pObs).toBeCloseTo(fOld.pObs, 12);
+      expect(fGolden.pTwo).toBeCloseTo(fOld.pTwo, 12);
+      expect(MathLib.binomTwoSided(18, 4)).toBeCloseTo(legacy.binomTwoSided(18, 4), 12);
+      expect(MathLib.binomTwoSided(15, 15)).toBeCloseTo(legacy.binomTwoSided(15, 15), 12);
+    }
   });
 
   it('produces exact textbook/PPT answers across all 18 classic presets (original 17 + PPT Ex1 sigma known)', () => {
@@ -198,7 +219,10 @@ describe('MathLib 100% lossless parity with original 5_6_8.html', () => {
     // 13. chi_fisher (Fisher exact, n=17)
     const chiFisher = runPreset('chi_fisher');
     expect(chiFisher.chi2IndInfo?.tier).toBe('fisher');
-    expect(chiFisher.pValue).toBeCloseTo(legacy.fisher2x2(1, 7, 6, 3).pTwo, 12);
+    expect(chiFisher.pValue).toBeCloseTo((672 + 36 + 252 + 8) / 19448, 8);
+    if (legacy) {
+      expect(chiFisher.pValue).toBeCloseTo(legacy.fisher2x2(1, 7, 6, 3).pTwo, 12);
+    }
 
     // 14. chi_mcnemar (b=18, c=4 -> b+c=22 < 25 -> exact binomial P = 0.0043)
     const chiMc = runPreset('chi_mcnemar');

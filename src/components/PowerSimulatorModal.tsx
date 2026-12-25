@@ -451,7 +451,7 @@ export const PowerSimulatorModal: React.FC<PowerSimulatorModalProps> = ({
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = '#0F233C';
       ctx.beginPath();
-      ctx.moveTo(mx(ciXbar), padT);
+      ctx.moveTo(mx(ciXbar), padT + 14);
       ctx.lineTo(mx(ciXbar), baseY + 62);
       ctx.stroke();
       ctx.restore();
@@ -491,11 +491,25 @@ export const PowerSimulatorModal: React.FC<PowerSimulatorModalProps> = ({
         refBarY + 18
       );
 
-      // Labels at top
+      // Labels at top (draw crisp vector overbar over X instead of relying on Windows combining macron)
       ctx.font = 'bold 11px sans-serif';
       ctx.fillStyle = '#0D7A6F';
-      ctx.textAlign = 'center';
-      ctx.fillText(`均数抽样分布 X̄ (SE = ${ciCalc.se.toFixed(2)})`, mx(ciXbar), padT + 4);
+      const pre = '均数抽样分布 ';
+      const sym = 'X';
+      const post = ` (SE = ${ciCalc.se.toFixed(2)})`;
+      const totalW = ctx.measureText(pre + sym + post).width;
+      const startX = mx(ciXbar) - totalW / 2;
+      const preW = ctx.measureText(pre).width;
+      const symW = ctx.measureText(sym).width;
+      ctx.textAlign = 'left';
+      ctx.fillText(pre + sym + post, startX, padT + 4);
+      ctx.strokeStyle = '#0D7A6F';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(startX + preW + 0.5, padT - 7);
+      ctx.lineTo(startX + preW + symW - 0.5, padT - 7);
+      ctx.stroke();
+
       ctx.fillStyle = '#B45309';
       ctx.textAlign = 'right';
       ctx.fillText(`个体分布 X (S = ${ciSd.toFixed(1)})`, w - padR, padT + 40);
@@ -631,7 +645,7 @@ export const PowerSimulatorModal: React.FC<PowerSimulatorModalProps> = ({
                   SE = {calc.se.toFixed(2)}
                 </div>
                 <div className="text-[10.5px] font-mono-num text-slate-600">
-                  X_crit = {calc.xCritHigh.toFixed(2)} (Z={calc.zCrit.toFixed(2)})
+                  X<sub className="math-sub">crit</sub> = {calc.xCritHigh.toFixed(2)} (Z={calc.zCrit.toFixed(2)})
                 </div>
               </div>
             </div>

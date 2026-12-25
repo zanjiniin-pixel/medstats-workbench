@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Maximize2,
   Minimize2,
+  MousePointer2,
   Search,
   SlidersHorizontal,
   Target,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { SyllabusFilter, WorkbenchView } from '../data/types';
+import type { CanvasScrollMode } from './DecisionCanvas';
 
 interface TopCommandBarProps {
   activeView: WorkbenchView;
@@ -23,10 +25,13 @@ interface TopCommandBarProps {
   onChangeSyllabus: (f: SyllabusFilter) => void;
   accordionMode: boolean;
   onToggleAccordion: () => void;
+  scrollMode: CanvasScrollMode;
+  onToggleScrollMode: () => void;
   maskMode: boolean;
   onToggleMask: () => void;
   quizMode: boolean;
   onToggleQuiz: () => void;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   searchHitLabel: string;
@@ -48,10 +53,13 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
   onChangeSyllabus,
   accordionMode,
   onToggleAccordion,
+  scrollMode,
+  onToggleScrollMode,
   maskMode,
   onToggleMask,
   quizMode,
   onToggleQuiz,
+  searchInputRef,
   searchQuery,
   onSearchChange,
   searchHitLabel,
@@ -234,6 +242,23 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
               >
                 <GitBranch className="w-3 h-3" /> 互斥聚焦:{accordionMode ? '开' : '关'}
               </button>
+              <button
+                type="button"
+                onClick={onToggleScrollMode}
+                title={
+                  scrollMode === 'pan'
+                    ? '当前触控板友好：双指滑动/滚轮平移，双指捏合或 Ctrl+滚轮缩放；点击可切换为滚轮直接缩放'
+                    : '当前鼠标直觉：滚轮直接缩放，左键拖拽或按住空格+滚轮平移；点击可切换回触控板平移模式'
+                }
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold transition-colors ${
+                  scrollMode === 'pan'
+                    ? 'bg-teal-50 text-teal-800 border-teal-300'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <MousePointer2 className="w-3 h-3" />{' '}
+                {scrollMode === 'pan' ? '触控/滚轮:平移' : '滚轮:缩放'}
+              </button>
             </>
           )}
 
@@ -267,6 +292,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
         <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2 py-1 gap-1.5 w-full sm:w-auto">
           <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <input
+            ref={searchInputRef}
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -274,9 +300,11 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
               if (e.key === 'Enter') {
                 e.preventDefault();
                 onSearchNext();
+              } else if (e.key === 'Escape') {
+                e.currentTarget.blur();
               }
             }}
-            placeholder="搜: Yates / Kappa / Levene / ANOVA / 偏态..."
+            placeholder="搜 (/): Yates / Kappa / Levene / ANOVA..."
             className="outline-none text-[11.5px] text-slate-800 bg-transparent w-full sm:w-52"
           />
           {searchQuery && (

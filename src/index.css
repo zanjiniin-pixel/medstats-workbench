@@ -34,6 +34,12 @@ body,
 }
 
 /* React Flow polish */
+.react-flow__pane {
+  cursor: grab;
+}
+.react-flow__pane.dragging {
+  cursor: grabbing;
+}
 .react-flow__node {
   cursor: pointer;
   pointer-events: auto !important;
@@ -73,6 +79,38 @@ body,
 }
 .drawer-katex .katex {
   font-size: 1.02em;
+}
+
+/* Crisp prose mathematical typography: dead-center overbars & non-line-breaking sub/sup */
+.math-bar {
+  display: inline-block;
+  position: relative;
+  line-height: 1.04;
+  padding-top: 0.08em;
+  margin: 0 0.04em;
+  font-style: normal;
+}
+.math-bar::before {
+  content: "";
+  position: absolute;
+  left: 0.03em;
+  right: 0.03em;
+  top: 0.03em;
+  border-top: 1.35px solid currentColor;
+  pointer-events: none;
+}
+.math-sub,
+.math-sup {
+  font-size: 0.74em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+.math-sub {
+  bottom: -0.24em;
+}
+.math-sup {
+  top: -0.4em;
 }
 
 /* Formula Mask Recitation Mode */

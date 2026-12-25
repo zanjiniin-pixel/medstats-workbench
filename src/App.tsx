@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_HT_EXPANDED,
   HT_CONVERGE_IDS,
@@ -26,7 +26,11 @@ import type {
 import { buildVerticalDiamondGraph, computeCausalPath } from './layout/dagreLayout';
 import type { PresetKey } from './stats/presets';
 import { TopCommandBar } from './components/TopCommandBar';
-import { DecisionCanvas, type CanvasCallbacks } from './components/DecisionCanvas';
+import {
+  DecisionCanvas,
+  type CanvasCallbacks,
+  type CanvasScrollMode,
+} from './components/DecisionCanvas';
 import { EquivalenceWorkbench } from './components/EquivalenceWorkbench';
 import { DetailDrawer, type DrawerTarget } from './components/DetailDrawer';
 import { ValidatorModal } from './components/ValidatorModal';
@@ -82,7 +86,15 @@ export default function App() {
   const [activeView, setActiveView] = useState<WorkbenchView>('hypothesis');
   const [syllabusFilter, setSyllabusFilter] = useState<SyllabusFilter>('all');
   const [accordionMode, setAccordionMode] = useState<boolean>(true);
+  const [scrollMode, setScrollMode] = useState<CanvasScrollMode>(() => {
+    try {
+      return window.localStorage.getItem('medstats_scroll_mode') === 'zoom' ? 'zoom' : 'pan';
+    } catch {
+      return 'pan';
+    }
+  });
   const [maskMode, setMaskMode] = useState<boolean>(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Expansion state per tree view
   const [htExpanded, setHtExpanded] = useState<Record<string, boolean>>(DEFAULT_HT_EXPANDED);
@@ -136,25 +148,103 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toastMsg]);
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts (layered Esc dismissal + search focus + view switch + fit + mask)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+K / Cmd+K focuses search from anywhere
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
       if (e.key === 'Escape') {
-        setValidatorOpen(false);
-        setPowerSimOpen(false);
-        setHelpOpen(false);
+        // Strictly close only the top-most active layer
+        if (helpOpen) {
+          setHelpOpen(false);
+          return;
+        }
+        if (validatorOpen) {
+          setValidatorOpen(false);
+          return;
+        }
+        if (powerSimOpen) {
+          setPowerSimOpen(false);
+          return;
+        }
+        if (drawerTarget) {
+          setDrawerTarget(null);
+          setFitTrigger((t) => t + 1);
+          return;
+        }
+        if (htSelectedId || ciSelectedId || searchHitNodeId) {
+          setHtSelectedId(null);
+          setCiSelectedId(null);
+          setSearchHitNodeId(null);
+        }
+        return;
+      }
+
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const modalOpen = helpOpen || validatorOpen || powerSimOpen;
+      if (modalOpen) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        window.requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        });
+        return;
+      }
+      if (e.key === '0') {
+        setFitTrigger((v) => v + 1);
+        return;
+      }
+      if (e.key === '1') {
+        if (quizMode) setQuizMode(false);
+        setActiveView('hypothesis');
+        setDrawerTarget(null);
+        setFitTrigger((t) => t + 1);
+        return;
+      }
+      if (e.key === '2') {
+        if (quizMode) setQuizMode(false);
+        setActiveView('ci');
+        setDrawerTarget(null);
+        setFitTrigger((t) => t + 1);
+        return;
+      }
+      if (e.key === '3') {
+        if (quizMode) setQuizMode(false);
+        setActiveView('equivalence');
         setDrawerTarget(null);
         return;
       }
-      const tag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === '0') {
-        setFitTrigger((v) => v + 1);
+      if (e.key.toLowerCase() === 'm') {
+        setMaskMode((v) => {
+          showToast(!v ? '公式遮罩已开启：悬停或点击公式原地翻牌' : '已退出公式遮罩模式');
+          return !v;
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [
+    helpOpen,
+    validatorOpen,
+    powerSimOpen,
+    drawerTarget,
+    htSelectedId,
+    ciSelectedId,
+    searchHitNodeId,
+    quizMode,
+    showToast,
+  ]);
 
   const openSimulator = useCallback((tab?: SimulatorTab) => {
     const targetTab: SimulatorTab = tab ?? (activeView === 'ci' ? 'ci_precision' : 'power');
@@ -652,6 +742,23 @@ export default function App() {
             return !v;
           });
         }}
+        scrollMode={scrollMode}
+        onToggleScrollMode={() => {
+          setScrollMode((prev) => {
+            const next: CanvasScrollMode = prev === 'pan' ? 'zoom' : 'pan';
+            try {
+              window.localStorage.setItem('medstats_scroll_mode', next);
+            } catch {
+              // ignore storage errors in restricted contexts
+            }
+            showToast(
+              next === 'pan'
+                ? '已切为「触控/滚轮:平移」：双指滑动/滚轮平移，双指捏合或 Ctrl+滚轮缩放'
+                : '已切为「滚轮:缩放」：滚轮直接缩放，左键拖拽或按住空格+滚轮平移'
+            );
+            return next;
+          });
+        }}
         maskMode={maskMode}
         onToggleMask={() => {
           setMaskMode((v) => {
@@ -661,6 +768,7 @@ export default function App() {
         }}
         quizMode={quizMode}
         onToggleQuiz={handleToggleQuiz}
+        searchInputRef={searchInputRef}
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
         searchHitLabel={
@@ -805,6 +913,8 @@ export default function App() {
               fitTrigger={fitTrigger}
               focusNodeId={focusNodeId}
               focusNonce={focusNonce}
+              scrollMode={scrollMode}
+              keyboardActive={!validatorOpen && !powerSimOpen && !helpOpen}
               callbacks={canvasCallbacks}
             />
           )}

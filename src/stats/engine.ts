@@ -635,7 +635,7 @@ export function runStatEngine(input: EngineInput): EngineResult {
               ],
             },
           ],
-          footnoteHtml: `<b>读表要点：</b>${mcExactBinom ? `<code>b+c=${bc} &lt; 25：Binomial distribution used.</code> 已采用真实精确二项分布计算双侧 P = <b>${pBinomM.toFixed(4)}</b>。` : `b+c=${bc} ≥ 25 时直接读 McNemar 校正 χ² 与 Sig.。`}<br><b>排雷：</b>评价两法吻合程度须改用 <b>Kappa 一致性检验</b>（考纲外衔接）。`,
+          footnoteHtml: `<b>读表要点：</b>${mcExactBinom ? `<code>b+c=${bc} &lt; 25：Binomial distribution used.</code> 已采用真实精确二项分布计算双侧 P = <b>${pBinomM.toFixed(4)}</b>。` : bc >= 40 ? `手算按基本公式 χ² = <b>${chiBaseM.toFixed(3)}</b>（b+c=${bc} ≥ 40）；注：SPSS 在 b+c ≥ 25 时统一按连续性校正计算（χ²<sub>c</sub> = ${chiCorrM.toFixed(3)}，P ${(1 - MathLib.chi2Cdf(chiCorrM, 1)) < 0.001 ? '&lt; 0.001' : '= ' + (1 - MathLib.chi2Cdf(chiCorrM, 1)).toFixed(4)}）。` : `b+c=${bc} ∈ [25, 40) 时手算与 SPSS 均采用 McNemar 校正 χ²<sub>c</sub> 与 Sig.。`}<br><b>排雷：</b>评价两法吻合程度须改用 <b>Kappa 一致性检验</b>（考纲外衔接）。`,
         },
         answerText,
       };

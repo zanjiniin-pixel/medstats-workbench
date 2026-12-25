@@ -51,6 +51,83 @@ interface MaskChipProps {
   masked: boolean;
 }
 
+/**
+ * Renders inline statistical prose notation with publication-grade typography:
+ * - Centered vector overbar for X̄ / d̄ (fixes shifted combining macron on Windows YaHei/sans-serif)
+ * - True typographic <sub> for ASCII subscripts like t_(0.05/2, 24), S_X̄, χ²_c, T_min, S_c², μ_d, α_总
+ * - True typographic <sup> for ASCII exponents like 0.95^m
+ */
+const PROSE_MATH_RE =
+  /([Xd]\u0304)|((?:χ²|t'|[tSZσμπαTPX])_\([^)]+\))|((?:χ²|t'|[tSZσμπαTPX])_(?:[Xd]\u0304[₁₂]?|α\/2,ν|α\/2|0\.05\/2|0\.01\/2|0\.05|0\.01|2\.5|97\.5|min|crit|单侧|双侧|有效|无效|总|大|小|c|d|p|o|e|F|A|B|C|α|β))|(\^m\b)/g;
+
+export function formatRichMathNodes(text: string, keyPrefix = ''): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  const re = new RegExp(PROSE_MATH_RE.source, 'g');
+  let k = 0;
+
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+
+    const full = match[0];
+    if (match[1]) {
+      // X̄ or d̄ -> dead-center CSS overbar
+      nodes.push(
+        <span key={`${keyPrefix}b${k++}`} className="math-bar">
+          {full[0]}
+        </span>
+      );
+    } else if (match[2]) {
+      // Parenthesized subscript, e.g. t_(0.05/2, 24), S_(X̄₁−X̄₂), χ²_(0.05,1)
+      const uIdx = full.indexOf('_');
+      const base = full.slice(0, uIdx);
+      const inner = full.slice(uIdx + 2, -1);
+      nodes.push(
+        <React.Fragment key={`${keyPrefix}p${k++}`}>
+          {base}
+          <sub className="math-sub">{formatRichMathNodes(inner, `${keyPrefix}pi${k}_`)}</sub>
+        </React.Fragment>
+      );
+    } else if (match[3]) {
+      // Direct subscript, e.g. S_X̄, χ²_c, T_min, S_c, Z_0.05, α_总
+      const uIdx = full.indexOf('_');
+      const base = full.slice(0, uIdx);
+      const sub = full.slice(uIdx + 1);
+      nodes.push(
+        <React.Fragment key={`${keyPrefix}s${k++}`}>
+          {base}
+          <sub className="math-sub">{formatRichMathNodes(sub, `${keyPrefix}si${k}_`)}</sub>
+        </React.Fragment>
+      );
+    } else if (match[4]) {
+      // ^m exponent
+      nodes.push(
+        <sup key={`${keyPrefix}e${k++}`} className="math-sup">
+          {full.slice(1)}
+        </sup>
+      );
+    }
+    lastIndex = re.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+export const RichMathText: React.FC<{ text: string; className?: string }> = ({
+  text,
+  className,
+}) => {
+  const rendered = useMemo(() => formatRichMathNodes(text), [text]);
+  if (className) return <span className={className}>{rendered}</span>;
+  return <>{rendered}</>;
+};
+
 export const MaskChip: React.FC<MaskChipProps> = ({ text, masked }) => {
   const [revealed, setRevealed] = useState(false);
   return (
@@ -65,7 +142,7 @@ export const MaskChip: React.FC<MaskChipProps> = ({ text, masked }) => {
         setRevealed((v) => !v);
       }}
     >
-      {text}
+      <RichMathText text={text} />
     </span>
   );
 };

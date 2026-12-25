@@ -46,7 +46,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
               <b>两大提分模块</b>：「双峰 &amp; CI模拟」包含 α/β 检验效能双峰模拟器与 CI 精密度 vs 医学参考值范围同轴模拟器；「听题寻路盲测」覆盖假设检验 12 题 + 参数估计 6 题共 18 道临床原题，在竖向菱形树中逐层选法防踩坑。
             </li>
             <li>
-              <b>快捷键</b>：<code>Esc</code> 关闭弹窗或右侧抽屉；<code>0</code> 自动居中适配当前可见节点；滚轮缩放、拖拽平移画布。
+              <b>触控板 &amp; 鼠标操控</b>：默认「触控/滚轮:平移」模式——触控板<b>双指滑动</b>自由平移、<b>双指捏合</b>丝滑缩放；鼠标<b>左键拖拽</b>平移、<b>滚轮</b>上下浏览、<b>Ctrl + 滚轮</b>缩放、<b>Shift + 滚轮</b>横向平移；桌面鼠标习惯滚轮直接缩放可在顶部一键切换「滚轮:缩放」。
+            </li>
+            <li>
+              <b>键盘快捷键</b>：<code>↑ ↓ ← →</code> 平移画布（<code>Shift+方向键</code> 加速）；<code>+</code> / <code>-</code> 缩放；<code>0</code> 自动居中适配；<code>/</code> 或 <code>Ctrl+K</code> 聚焦搜索；<code>1</code> / <code>2</code> / <code>3</code> 切换三大视角；<code>M</code> 开关公式遮罩；<code>Esc</code> 逐层关闭最上层弹窗或抽屉。
             </li>
           </ul>
         </div>

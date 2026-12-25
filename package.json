@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "build:offline": "tsc --noEmit && vite build --mode singlefile && node scripts/build-offline.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 5179",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "node scripts/gate-check.mjs"
   },
   "dependencies": {
     "@dagrejs/dagre": "^1.1.4",

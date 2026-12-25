@@ -186,7 +186,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
       statTex: String.raw`t = \frac{\bar{X} - \mu_0}{S / \sqrt{n}} \quad\Big(\sigma\text{已知: } Z = \frac{\bar{X}-\mu_0}{\sigma/\sqrt{n}}\Big)`,
       dfLabel: 'ν = n − 1（Z 法免自由度）',
       dfNote: '本校 PPT 口径：例 5-4 (n=200)、例 5-5 (n=60) 均走 t 检验并标明 ν = n−1，与 SPSS 一致。',
-      pvalueTableGuide: '附表 2 行找 ν = n−1，列按双侧/单侧找 α；σ 已知直接比 Z = 1.96 (双侧) / 1.64 (单侧)。',
+      pvalueTableGuide: '查 t 界值表：行找 ν = n−1，列按双侧/单侧找 α；σ 已知直接比 Z = 1.96 (双侧) / 1.64 (单侧)。',
       pvalueSpssGuide: 'One-Sample Test：核对 Test Value = μ₀ → 读 t、df、Sig.(2-tailed)；单侧先核正负方向再 ÷ 2。',
       conclusionReject: 'P ≤ α：拒绝 H₀，接受 H₁，样本所代表总体均数与已知标准 μ₀ 差异有统计学意义。',
       conclusionKeep: 'P > α：不拒绝 H₀，尚不能认为该总体均数与已知标准 μ₀ 不同。',
@@ -250,7 +250,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
       statTex: String.raw`t = \frac{\bar{d} - 0}{S_d / \sqrt{n}},\quad S_{\bar{d}} = \frac{S_d}{\sqrt{n}}`,
       dfLabel: 'ν = n − 1（n 为对子数，绝非 2n−2！）',
       dfNote: '正态性前提要求的是差值 d 正态，而非原始前后值分别正态。',
-      pvalueTableGuide: '附表 2 行找 ν = n−1（对数减 1），列找双侧/单侧 α；如例 7-1 (n=12, ν=11) 界值 2.201。',
+      pvalueTableGuide: '查 t 界值表：行找 ν = n−1（对数减 1），列找双侧/单侧 α；如例 7-1 (n=12, ν=11) 界值 2.201。',
       pvalueSpssGuide: 'Paired Samples Test：直接读末三列 t、df (n−1)、Sig.(2-tailed) 与差值 95% CI（不含 0 ⇔ 拒绝）。',
       conclusionReject: 'P ≤ α：拒绝 H₀，接受 H₁，配对处理前后/两法总体均数差值与 0 差异有统计学意义。',
       conclusionKeep: 'P > α：不拒绝 H₀，尚不能认为配对两组总体均数存在差异。',
@@ -269,11 +269,11 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
           { head: 'Step 1：建立检验假设，确定检验水准', body: 'H₀: μ_d = 0（前后总体均数差为 0）；H₁: μ_d ≠ 0；α = 0.05（双侧）。' },
           {
             head: 'Step 2：计算差值标准误与 t 值',
-            body: 'S_d̄ = S_d / √n = 0.741 / √12 = 0.214；t = d̄ / S_d̄ = 0.8 / 0.214 = 3.738，ν = n − 1 = 12 − 1 = 11。',
+            body: 'S_d̄ = S_d / √n = 0.741 / √12 = 0.2139；t = d̄ / S_d̄ = 0.8 / 0.2139 = 3.740（中间取 0.214 手算为 3.738），ν = n − 1 = 12 − 1 = 11。',
           },
           {
-            head: 'Step 3：查附表 2 并下结论',
-            body: '查 t 界值表（行 ν=11，双侧列 0.05）得 t_(0.05/2, 11) = 2.201。本例 t = 3.738 > 2.201，P < 0.05（精确 P = 0.0033），拒绝 H₀，接受 H₁，可以认为饮用咖啡前后运动者心肌血流量存在差异（有统计学意义）。',
+            head: 'Step 3：查 t 界值表并下结论',
+            body: '查 t 界值表（行 ν=11，双侧列 0.05）得 t_(0.05/2, 11) = 2.201。本例 t = 3.740 > 2.201，P < 0.05（精确 P = 0.0033），拒绝 H₀，接受 H₁，可以认为饮用咖啡前后运动者心肌血流量存在差异（有统计学意义）。',
           },
         ],
         preset: 'coffee',
@@ -323,7 +323,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
         problem: '比较例 A（S₁=4.8, S₂=4.5, n₁=n₂=15）与例 B（S₁=4.2023, S₂=1.808, n₁=12, n₂=13）的选法分流。',
         steps: [
           { head: '例 A：F = 4.8²/4.5² = 1.138 (P=0.813)', body: '方差齐 → 走普通合并方差 t 检验（SPSS 第 1 行），ν = 28。' },
-          { head: '例 B：F = 4.2023²/1.808² = 5.402 (P=0.0056)', body: '方差不齐 → 走近似 t\' 检验（SPSS 第 2 行），Satterthwaite ν\' = 14.69。' },
+          { head: '例 B：F = 4.2023²/1.808² = 5.402 (P=0.0071)', body: '方差不齐 → 走近似 t\' 检验（SPSS 第 2 行），Satterthwaite ν\' = 14.69。' },
         ],
         preset: 'mice_uneq',
       },
@@ -357,7 +357,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
       statTex: String.raw`t = \frac{\bar{X}_1 - \bar{X}_2}{\sqrt{S_c^2\left(\frac{1}{n_1} + \frac{1}{n_2}\right)}},\quad S_c^2 = \frac{(n_1-1)S_1^2 + (n_2-1)S_2^2}{n_1+n_2-2}`,
       dfLabel: 'ν = n₁ + n₂ − 2',
       dfNote: '仅当 n₁ = n₂ 时 S_c² 才等于 (S₁²+S₂²)/2；题干给 S 时切记先平方！',
-      pvalueTableGuide: '附表 2 行找 ν = n₁+n₂−2，列按单/双侧找 α；如 n₁=n₂=15 (ν=28) 双侧 0.05 界值 2.048。',
+      pvalueTableGuide: '查 t 界值表：行找 ν = n₁+n₂−2，列按单/双侧找 α；如 n₁=n₂=15 (ν=28) 双侧 0.05 界值 2.048。',
       pvalueSpssGuide: 'Independent Samples Test：确认 Levene Sig. > 0.05 → 锁定第 1 行 (Equal variances assumed) 读 t、df、Sig.(2-tailed)。',
       conclusionReject: 'P ≤ α：拒绝 H₀，接受 H₁，两组总体均数差异有统计学意义。',
       conclusionKeep: 'P > α：不拒绝 H₀，尚不能认为两组总体均数不同。',
@@ -450,7 +450,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
         steps: [
           {
             head: 'Step 1：建立假设 & 判方差齐性',
-            body: 'H₀: μ₁=μ₂；H₁: μ₁≠μ₂；F = 4.2023²/1.808² = 5.402（ν₁=11, ν₂=12），双侧 P = 0.0056 ≤ 0.05 → 方差不齐！',
+            body: 'H₀: μ₁=μ₂；H₁: μ₁≠μ₂；F = 4.2023²/1.808² = 5.402（ν₁=11, ν₂=12），双侧 P = 0.0071 ≤ 0.05 → 方差不齐！',
           },
           {
             head: 'Step 2：计算 t\' 统计量',
@@ -718,7 +718,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
         problem: '甲组有效 1、无效 7（共 8）；乙组有效 6、无效 3（共 9），总 n = 17 < 40。问两疗法有效率有无差异？（α = 0.05）',
         steps: [
           { head: 'Step 1：条件判定', body: 'n = 17 < 40（且最小理论频数 T₁₁ = 8×7/17 = 3.29）→ 必须采用 Fisher 确切概率法！' },
-          { head: 'Step 2：超几何概率累加', body: '当前表观测概率 P(a=1) = 0.0398；更极端表 P(a=0) = 0.0033、右尾对称极端表累加得双侧精确 P = 0.0498。' },
+          { head: 'Step 2：超几何概率累加', body: '当前表观测概率 P(a=1) = 0.0346；更极端左尾表 P(a=0) = 0.0019、右尾极端表 P(a=6) = 0.0130 与 P(a=7) = 0.0004，累加得双侧精确 P = 0.0498。' },
           { head: 'Step 3：结论判定', body: '精确双侧 P = 0.0498 ≤ 0.05 → 拒绝 H₀，两组有效率差异有统计学意义（可在验证器中观察离散超几何柱状图！）。' },
         ],
         preset: 'chi_fisher',
@@ -930,7 +930,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
             head: 'Step 1：建立假设，核验条件',
             body: 'H₀: π_A = π_B = π_C；H₁: 三方案总体有效率不全相等；α = 0.05。每行理论频数均为 T_有效=80×203/240=67.67，T_无效=12.33（均 ≥ 5，满足条件）。',
           },
-          { head: 'Step 2：计算 χ² 与自由度 ν', body: 'ν = (3−1)(2−1) = 2；χ² = Σ(A−T)²/T = 3.844 + 8.959 + 1.065 = 13.868。' },
+          { head: 'Step 2：计算 χ² 与自由度 ν', body: 'ν = (3−1)(2−1) = 2；χ² = Σ(A−T)²/T = 3.845 + 8.958 + 1.065 = 13.868。' },
           {
             head: 'Step 3：查界值 & 两两比较预警',
             body: 'χ²_(0.01, 2) = 9.21；13.868 > 9.21，P < 0.001，拒绝 H₀，只能下结论“三方案有效率不全相等”！若再做两两比较（3 次），必须 Bonferroni 校正 α\' = 0.05/3 = 0.0167。',
@@ -972,9 +972,9 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
       workedExample: {
         badge: '前提与自由度三连击',
         title: '看条件瞬间锁定统计量与自由度',
-        problem: '情景 A：n₁=12, n₂=13 两独立均数，F 检验 P=0.0056；情景 B：四格表 n=42，最小实测 a=1，最小理论 T=4.67；情景 C：3×2 列表比较三方案有效率。',
+        problem: '情景 A：n₁=12, n₂=13 两独立均数，F 检验 P=0.0071；情景 B：四格表 n=42，最小实测 a=1，最小理论 T=4.67；情景 C：3×2 列表比较三方案有效率。',
         steps: [
-          { head: '情景 A → 方差不齐 t\' 检验', body: 'P=0.0056 ≤ 0.05（方差不齐），改用近似 t\' 检验（Satterthwaite ν\' 或 Cochran & Cox t\'_α）。' },
+          { head: '情景 A → 方差不齐 t\' 检验', body: 'P=0.0071 ≤ 0.05（方差不齐），改用近似 t\' 检验（Satterthwaite ν\' 或 Cochran & Cox t\'_α）。' },
           { head: '情景 B → Yates 连续性校正 χ²_c', body: 'n=42 ≥ 40 且 1 ≤ T_min=4.67 < 5（看 T 不看 A！），ν = 1。' },
           { head: '情景 C → R×C 列联表 χ²', body: 'ν = (3−1)(2−1) = 2，套 Σ(A−T)²/T。' },
         ],
