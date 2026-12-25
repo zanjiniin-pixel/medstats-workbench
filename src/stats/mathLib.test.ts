@@ -97,8 +97,8 @@ describe('MathLib 100% lossless parity with original 5_6_8.html', () => {
     expect(fmtSpssSig(0.042)).toBe('.042');
   });
 
-  it('produces exact textbook/PPT answers across all 17 classic presets', () => {
-    expect(PRESET_LIST).toHaveLength(17);
+  it('produces exact textbook/PPT answers across all 18 classic presets (original 17 + PPT Ex1 sigma known)', () => {
+    expect(PRESET_LIST).toHaveLength(18);
 
     const runPreset = (key: string) => {
       const p = PRESET_LIST.find((item) => item.key === key);
@@ -124,6 +124,12 @@ describe('MathLib 100% lossless parity with original 5_6_8.html', () => {
     expect(pulse.error).toBeUndefined();
     expect(pulse.ciLower).toBeCloseTo(68.698, 2);
     expect(pulse.ciUpper).toBeCloseTo(75.302, 2);
+
+    // 1b. sigma_known (PPT Ex1 variant: sigma=4.9 known, n=25, xbar=121.7) -> Z=1.96, (119.779, 123.621)
+    const sigmaKnown = runPreset('sigma_known');
+    expect(sigmaKnown.useZ).toBe(true);
+    expect(sigmaKnown.ciLower).toBeCloseTo(119.779, 2);
+    expect(sigmaKnown.ciUpper).toBeCloseTo(123.621, 2);
 
     // 2. boy150 (n=150 PPT Z CI) -> (123.0, 124.6)
     const boy150 = runPreset('boy150');

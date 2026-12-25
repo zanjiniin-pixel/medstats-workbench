@@ -21,7 +21,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         '参考值范围用标准差 S 描述正常人群个体波动范围（判单人是否正常）；置信区间用标准误 S/√n 估计未知总体均数 μ 的合理范围。',
       caliber:
-        '对齐王梦瑶老师 PPT 3.9（2022 考纲【掌握】）：简答题四条铁柱得分点——① 含义与范畴；② 临床用途；③ 计算公式；④ 随样本量 n 变化规律。',
+        '严格对齐 2022 考纲：第五章【掌握】「置信区间的注意事项」（含置信区间与医学参考值范围的区别——四条铁柱得分点：①含义与范畴；②临床用途；③计算公式；④随样本量 n 变化规律）；注：第三章「医学参考值范围的制定」本身为【熟悉】。',
       workedExample: {
         badge: 'PPT 3.9 原题同屏算',
         title: '150 例 7 岁男童：两种“95% 范围”对比',
@@ -55,10 +55,57 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     },
   },
 
+  aux_ci_notes: {
+    id: 'aux_ci_notes',
+    level: 'master',
+    tag: '第五章【掌握】· 必考三大注意',
+    title: '置信区间的注意事项（含义 / 准确度与精密度 / 缩宽 2 措施）',
+    badgeKind: 'principle',
+    summaryPoints: [
+      '① 含义（频率学派）：95% 置信度是对“估计方法”而言——重复抽样 100 次平均约 95 次包含总体参数 μ，而非固定区间包含真值的概率为 95%。',
+      '② 两要素权衡：准确度（置信度 1−α）与精密度（区间宽度）在 n、S 固定时此消彼长（99% 比 95% 更宽）。',
+      '③ 缩小宽度（提精密度）两条途径：限定总体特征/亚群以降低个体变异 σ；适当扩大样本含量 n。',
+      '④ 防串台：置信区间（统计推断，用 SE，n 增大变窄）≠ 医学参考值范围（统计描述，用 S，n 增大趋稳不变窄）。',
+    ],
+    anchorView: 'ci',
+    anchorNodeId: 'ci_notes',
+    detail: {
+      principle:
+        '置信区间由准确度 (1−α) 与精密度（区间长度 CU−CL）共同评价。置信区间是随机的（随抽样变化），而总体真值 μ 是固定常数，一旦算出具体区间，它要么包含 μ、要么不包含，95% 置信度刻画的是长期重复抽样方法的正确率。',
+      caliber:
+        '严格对齐 2022 考纲第五章【掌握】「置信区间的注意事项」及王梦瑶老师《04参数估计》PPT 3.7–3.9（P44–48），思政点“尺有所短，寸有所长”，简答/选择超高频！',
+      workedExample: {
+        badge: 'PPT 3.7–3.8 核心辨析',
+        title: '95% 变 99% 与 n 扩大 4 倍分别怎样影响置信区间？',
+        problem:
+          '脉搏 n=25, X̄=72, S=8：比较① 将置信度由 95% 提高到 99%；② 保持 95% 不变但把样本量由 n=25 增至 n=100 时，置信区间宽度的变化。',
+        steps: [
+          {
+            head: '① 95% → 99%（n 固定）',
+            body: '界值由 t_(0.05/2,24)=2.064 升至 t_(0.01/2,24)=2.797，区间由 (68.7, 75.3) 变宽为 (67.5, 76.5)——准确度↑但精密度↓！',
+          },
+          {
+            head: '② n = 25 → 100（×4）',
+            body: '标准误由 8/√25=1.6 减半至 8/√100=0.8，95% CI 宽度缩小近一半——在不牺牲准确度的前提下大幅提高精密度！',
+          },
+        ],
+        preset: 'pulse',
+      },
+      trap: '切勿把 95% CI 误解为“总体均数有 95% 的概率落在这个具体区间里”或“95% 的正常个体落在此区间里”！',
+      formulas: [
+        {
+          label: '双侧置信区间宽度公式（揭示 3 大影响因素）',
+          tex: String.raw`W = CU - CL = 2 \cdot t_{\alpha/2,\,\nu} \cdot \frac{S}{\sqrt{n}}`,
+          note: '增大 n（√n 分母变大）或限定亚群降低 S，可在保持 1−α 不变下缩小宽度 W。',
+        },
+      ],
+    },
+  },
+
   aux_ladder: {
     id: 'aux_ladder',
-    level: 'master',
-    tag: '暗门① · 根治串台',
+    level: 'familiar',
+    tag: '第五章【熟悉】· 抽样分布阶梯',
     title: '第 5 章“三层分布阶梯”（S / SE / Z·t 全打通）',
     badgeKind: 'principle',
     summaryPoints: [
@@ -112,21 +159,22 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
 
   aux_se_clt: {
     id: 'aux_se_clt',
-    level: 'master',
-    tag: '必考计算与辨析',
+    level: 'familiar',
+    tag: '第五章【熟悉】· 抽样误差与标准误',
     title: '标准差 (S) vs 标准误 (SE) & 中心极限定理',
     badgeKind: 'principle',
     summaryPoints: [
+      '抽样误差两大前提：抽样研究 + 个体变异（缺一不可）。',
       '标准差 S：反映个体间变异程度（n 增大趋近 σ）。',
-      '标准误 S_X̄ = S/√n：衡量抽样误差大小（n 越大越小）。',
-      '中心极限定理 (CLT)：原总体偏态时，只要 n 足够大，X̄ 抽样分布仍近似正态。',
+      '标准误 S_X̄ = S/√n：衡量均数抽样误差大小（n 越大越小，扩大 4 倍才缩半）。',
+      '中心极限定理 (CLT)：原总体偏态时，只要 n ≥ 50，X̄ 抽样分布仍近似正态。',
     ],
     anchorView: 'ci',
-    anchorNodeId: 'ci_hub',
+    anchorNodeId: 'ci_sampling',
     detail: {
       principle:
         '抽样误差源于个体变异与随机抽样；标准差管个体，标准误管抽样误差。增大样本量 n 是降低抽样误差最直接常用的办法。',
-      caliber: '对齐 2022 考纲：“抽样误差与均数标准误的含义与计算”明确列为【掌握】重点！',
+      caliber: '严格对齐 2022 考纲第五章：【熟悉】样本均数的抽样分布与标准误（含标准误、中心极限定理；亦为本章教学难点）及王梦瑶 PPT 1.1–1.4！',
       workedExample: {
         badge: 'PPT 例 2 + 放大推演',
         title: '样本量扩大 4 倍，抽样误差怎么变？',
@@ -163,32 +211,34 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
   aux_t_dist: {
     id: 'aux_t_dist',
     level: 'familiar',
-    tag: '原理核心',
-    title: 't 分布诞生机制、自由度 ν = n − 1 与曲线规律',
+    tag: '第五章【熟悉】· t 分布特征与查表',
+    title: 't 分布诞生机制、自由度 ν = n − 1 与界值表 4 大规律',
     badgeKind: 'principle',
     summaryPoints: [
-      '用随机波动的 S 替代常数 σ → 双重波动 → 峰矮尾翘。',
-      '以 0 对称；唯一参数 ν；ν 越小界值越大；ν→∞ 逼近 N(0,1)。',
+      '用随机波动的 S 替代常数 σ → 双重波动 → 峰矮尾翘，以 0 对称，唯一参数 ν = n−1。',
+      'ν 越小峰越矮、尾越翘、界值越大；ν → ∞ 逼近标准正态 N(0, 1)。',
+      '查表 4 规律：同 ν 下 |t|↑→P↓；同 |t| 双侧 P = 2×单侧 P；同 P 下 ν↑→|t|↓；同 |t| 下 ν↑→P↓。',
     ],
-    anchorView: 'hypothesis',
-    anchorNodeId: 'ht_quant',
+    anchorView: 'ci',
+    anchorNodeId: 'ci_sampling',
     detail: {
       principle:
         '小样本下用 S 替代未知 σ 引入额外不确定性，t 分布主动放宽界值门槛，避免拿 1.96 造成小样本假阳性暴增。',
       caliber:
-        '对齐 2022 考纲【熟悉】及 PPT 2.1～2.3：双侧 α=0.05 时，t_(0.05/2,9)=2.262 > t_(0.05/2,24)=2.064 > Z=1.960。',
+        '严格对齐 2022 考纲第五章【熟悉】（t 分布图形、特征和曲线下面积分布规律）及王梦瑶 PPT 2.1～2.3（含例题 3）。',
       workedExample: {
-        badge: '查表规律演练',
-        title: '为什么 n=10 不能拿 1.96 当门槛？',
-        problem: '同一双侧水准 α=0.05 下，比较 n=10、n=25、n=∞ 时的临界值变化。',
+        badge: 'PPT 例题 3（P33）原题详解',
+        title: '抽 25 例 7 岁男童判断是否来自小概率区间',
+        problem:
+          '已知某市 7 岁男童身高总体均数 μ = 123.7 cm（σ 未知，正态分布），抽 n = 25 得 X̄ = 121.7 cm, S = 5.0 cm。能否认为该样本来自双侧 α = 0.05 的小概率区间？',
         steps: [
           {
-            head: 'n=10 (ν=9)',
-            body: '查 t 附表得 t_(0.05/2, 9) = 2.262（远高于 1.96，防双重波动假阳性）。',
+            head: 'Step 1：做 t 变换并确定自由度',
+            body: '因 σ 未知，做 t 变换：t = (121.7 − 123.7) / (5.0 / √25) = −2.0 / 1.0 = −2.00，ν = 25 − 1 = 24。',
           },
           {
-            head: 'n=25 (ν=24) → n=∞',
-            body: 't_(0.05/2, 24) = 2.064 → 随 ν→∞ 单调收拢逼近 Z_(0.05/2) = 1.960。',
+            head: 'Step 2：查 t 界值表对比判定',
+            body: '查表得双侧 t_(0.05/2, 24) = 2.064；本例 |t| = 2.00 < 2.064（若错用 Z=1.96 就会误判超过！），故 P > 0.05，尚不能认为该样本来自小概率区间。',
           },
         ],
         preset: 'pulse',
@@ -257,8 +307,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
 
   aux_alpha_confound: {
     id: 'aux_alpha_confound',
-    level: 'master',
-    tag: '跨章红线 · 必考选择',
+    level: 'familiar',
+    tag: '第四/八章【熟悉】· 相对数与多重比较',
     title: '多重比较 α 膨胀 (→ ANOVA) & 第 4→8 章混杂标化防线',
     badgeKind: 'trap',
     summaryPoints: [
@@ -308,8 +358,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
 
   aux_one_two_tail: {
     id: 'aux_one_two_tail',
-    level: 'familiar',
-    tag: '防呆红线 · 选填爱考',
+    level: 'know',
+    tag: '第五章【了解】· 单双侧防呆',
     title: '单侧 vs 双侧检验 & 反方向冲突红线',
     badgeKind: 'trap',
     summaryPoints: [
@@ -408,8 +458,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
 
   aux_ch8_traps: {
     id: 'aux_ch8_traps',
-    level: 'master',
-    tag: '第8章 3 颗必考地雷',
+    level: 'familiar',
+    tag: '第八章【熟悉】· R×C 注意事项与排雷',
     title: '第 8 章 3 大概念地雷（R×C 三用途 / 单向有序 / McNemar vs Kappa）',
     badgeKind: 'trap',
     summaryPoints: [
@@ -511,8 +561,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
 
   aux_errors_power: {
     id: 'aux_errors_power',
-    level: 'master',
-    tag: '选择必考 · 临床映射',
+    level: 'familiar',
+    tag: '第五章【熟悉】· 教学难点',
     title: 'Ⅰ/Ⅱ 型错误 (α vs β)、检验效能 & 临床权衡',
     badgeKind: 'trap',
     summaryPoints: [
@@ -526,7 +576,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         'α 是弃真（假阳性），检验前人为定死；β 是存伪（假阴性）；1−β 是检验效能（Power）。这与流行病学第 8 章筛检试验的“误诊率（1−特异度）vs 漏诊率（1−灵敏度）”是完全同构的一对矛盾！',
       caliber:
-        '对齐 2022 考纲【掌握】“Ⅰ型错误与Ⅱ型错误的关系及检验效能”及王梦瑶老师 PPT 4.1～4.2（高原 H₀: μ=140 vs H₁: μ=152，t_(0.05,59)=1.67 示意图）。可点击顶部「📈 α/β 双峰模拟」实时拖动滑块体验！',
+        '严格对齐 2022 考纲第五章：【熟悉】Ⅰ型错误和Ⅱ型错误（且明列为本章教学难点！）及王梦瑶老师 PPT 4.1～4.2（高原 H₀: μ=140 vs H₁: μ=152 示意图）。可点击顶部「α/β 双峰模拟」实时拖动滑块体验！',
       workedExample: {
         badge: 'PPT 4.1/4.2 + 临床迁移',
         title: '何时该把 α 定得更严？何时该优先压低 β？',
@@ -557,8 +607,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
 
   aux_8_redlines: {
     id: 'aux_8_redlines',
-    level: 'master',
-    tag: '零容错清单',
+    level: 'know',
+    tag: '第五章【了解】· 假设检验注意事项',
     title: '闭卷考场 8 大高频扣分红线',
     badgeKind: 'trap',
     summaryPoints: [
@@ -576,7 +626,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     detail: {
       principle: '覆盖期末选择、判断与简答题超过 80% 的高频概念排雷点。',
       caliber:
-        '整合王梦瑶老师 PPT 第 5 节注意事项、第 6 章配对/正态/齐性陷阱与第 8 章有序/McNemar/混杂防线。',
+        '严格对齐 2022 考纲第五章：【了解】假设检验的注意事项，并整合第 6 章配对/正态/齐性陷阱与第 8 章有序/McNemar/混杂防线。',
       workedExample: {
         badge: '考场判断题四连排雷',
         title: '快速判断以下 4 句正误',
@@ -606,8 +656,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
 
   aux_equiv: {
     id: 'aux_equiv',
-    level: 'master',
-    tag: '等价互证 · 必考辨析',
+    level: 'know',
+    tag: '第五章【了解】· 区间与检验关系',
     title: '跨翼等价桥：置信区间 (CI) ⇄ 假设检验',
     badgeKind: 'principle',
     summaryPoints: [
@@ -620,7 +670,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     detail: {
       principle:
         '纯代数恒等变形：|X̄ − μ₀|/SE > 界值 ⇔ μ₀ 落在双侧置信区间之外。补齐差值 (μ₁−μ₂) 与 μ_d 的 CI 后，参数估计与假设检验实现 1:1 彻底对称等价！',
-      caliber: '对齐 2022 考纲第 5 章末核心考点“区间估计与假设检验的联系与区别”。',
+      caliber: '严格对齐 2022 考纲第五章：【了解】置信区间估计和假设检验的关系。',
       workedExample: {
         badge: '选择题秒杀示范',
         title: '给出两药降压差值的 95% CI 怎么反推 P 值？',

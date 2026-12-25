@@ -61,7 +61,7 @@ export const EquivalenceWorkbench: React.FC<EquivalenceWorkbenchProps> = ({
           <div className="bg-[#0F233C] text-white px-5 py-3.5 flex items-center justify-between flex-wrap gap-3">
             <div>
               <div className="text-[11px] font-semibold text-sky-200">
-                视角 3 · 第 5/6 章核心桥梁（考纲【掌握】）
+                视角 3 · 第五章核心桥梁（2022 考纲【了解】：置信区间估计和假设检验的关系）
               </div>
               <h2 className="text-base sm:text-lg font-extrabold">
                 置信区间 (CI) ⇄ 假设检验 · 1:1 代数等价对照台

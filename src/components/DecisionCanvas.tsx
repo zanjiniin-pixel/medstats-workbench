@@ -34,7 +34,8 @@ export interface CanvasCallbacks {
   onOpenAux: (topicId: string) => void;
   onOpenDetail: (nodeId: string) => void;
   onOpenValidatorPreset: (preset?: PresetKey) => void;
-  onOpenPowerSim: () => void;
+  onOpenPowerSim: (tab?: 'power' | 'ci_precision') => void;
+  onSwitchView: (view: 'hypothesis' | 'ci') => void;
   maskMode: boolean;
   quizMode: boolean;
 }
@@ -223,13 +224,15 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
           </div>
         )}
 
-        {/* Optional lightweight callout (e.g., ANOVA >= 3 groups) */}
+        {/* Optional lightweight callout (e.g., ANOVA >= 3 groups or cross-pillar switch) */}
         {spec.callout && !cb?.quizMode && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              cb?.onOpenAux(spec.callout!.topicId);
+              if (spec.callout!.topicId === '__switch_ci__') cb?.onSwitchView('ci');
+              else if (spec.callout!.topicId === '__switch_ht__') cb?.onSwitchView('hypothesis');
+              else cb?.onOpenAux(spec.callout!.topicId);
             }}
             className="mt-2 w-full text-left rounded-md border border-amber-300/80 bg-amber-50/90 px-2 py-1 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 transition-colors"
           >
@@ -268,7 +271,8 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (b.topicId === '__open_power__') cb?.onOpenPowerSim();
+                    if (b.topicId === '__open_power__') cb?.onOpenPowerSim('power');
+                    else if (b.topicId === '__open_ci_sim__') cb?.onOpenPowerSim('ci_precision');
                     else cb?.onOpenAux(b.topicId);
                   }}
                   className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${BADGE_STYLE[b.kind]}`}
@@ -313,12 +317,17 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
       : 'shadow-md';
 
   const isStatNode = spec.id === 'ht_stat' || spec.id === 'ci_calc';
-  const isPvalNode = spec.id === 'ht_pvalue';
-  const isConclNode = spec.id === 'ht_conclusion' || spec.id === 'ci_interpret';
+  const isPvalNode = spec.id === 'ht_pvalue' || spec.id === 'ci_interpret';
+  const isConclNode = spec.id === 'ht_conclusion' || spec.id === 'ci_notes';
+  const lvl = LEVEL_STYLES[spec.level];
+
+  const dimClass = d.isDimmedBySyllabus
+    ? 'opacity-25 grayscale-[75%] hover:opacity-90 hover:grayscale-0'
+    : 'opacity-100';
 
   return (
     <div
-      className={`pointer-events-auto relative rounded-xl bg-white border border-slate-300 ${ringClass} overflow-hidden select-none transition-all duration-150`}
+      className={`pointer-events-auto relative rounded-xl bg-white border border-slate-300 ${ringClass} ${dimClass} overflow-hidden select-none transition-all duration-150`}
     >
       <Handle type="target" position={Position.Top} className="!bg-[#0F233C]" />
 
@@ -332,11 +341,18 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
           <div className="text-[10px] font-semibold opacity-80">{spec.conditionTag}</div>
           <div className="text-[13.5px] font-extrabold leading-tight truncate">{spec.title}</div>
         </div>
-        {prof && (
-          <span className="shrink-0 rounded-full bg-white/15 border border-white/25 px-2 py-0.5 text-[10px] font-bold">
-            {prof.familyLabel}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`rounded border px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${lvl.cls}`}
+          >
+            {lvl.label}
           </span>
-        )}
+          {prof && (
+            <span className="rounded-full bg-white/15 border border-white/25 px-2 py-0.5 text-[10px] font-bold">
+              {prof.familyLabel}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="px-3.5 py-2.5 text-[11.5px] leading-relaxed text-slate-700">
@@ -371,11 +387,15 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
         {isPvalNode && prof && (
           <div className="space-y-1.5">
             <div className="rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1.5">
-              <span className="font-extrabold text-[#0F233C]">闭卷查表：</span>
+              <span className="font-extrabold text-[#0F233C]">
+                {spec.id === 'ci_interpret' ? '查表 / 常数：' : '闭卷查表：'}
+              </span>
               {prof.pvalueTableGuide}
             </div>
             <div className="rounded-md bg-sky-50/80 border border-sky-200 px-2.5 py-1.5">
-              <span className="font-extrabold text-sky-900">SPSS 读表：</span>
+              <span className="font-extrabold text-sky-900">
+                {spec.id === 'ci_interpret' ? 'SPSS Explore：' : 'SPSS 读表：'}
+              </span>
               {prof.pvalueSpssGuide}
             </div>
           </div>
@@ -401,7 +421,8 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (b.topicId === '__open_power__') cb?.onOpenPowerSim();
+                  if (b.topicId === '__open_power__') cb?.onOpenPowerSim('power');
+                  else if (b.topicId === '__open_ci_sim__') cb?.onOpenPowerSim('ci_precision');
                   else cb?.onOpenAux(b.topicId);
                 }}
                 className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${BADGE_STYLE[b.kind]}`}

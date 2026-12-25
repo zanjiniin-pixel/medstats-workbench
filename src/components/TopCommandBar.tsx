@@ -90,7 +90,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
           {(
             [
               ['hypothesis', '假设检验 · 菱形树'],
-              ['ci', '参数估计 (CI)'],
+              ['ci', '参数估计 · 菱形树'],
               ['equivalence', 'CI ⇄ 检验对照'],
             ] as const
           ).map(([id, label]) => (
@@ -130,8 +130,8 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 px-2.5 py-1.5 text-[11.5px] font-extrabold transition-colors whitespace-nowrap"
           >
             <Activity className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">α/β 双峰模拟</span>
-            <span className="sm:hidden">α/β</span>
+            <span className="hidden sm:inline">双峰 &amp; CI模拟</span>
+            <span className="sm:hidden">模拟</span>
           </button>
 
           <button

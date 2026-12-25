@@ -109,10 +109,11 @@ export interface AuxTopic {
 
 export interface QuizQuestion {
   id: string;
+  targetView: 'hypothesis' | 'ci';
   title: string;
   chapterTag: string;
   stem: string;
-  /** Ordered sequence of clickable node IDs in View 1 starting from ht_var_type's children down to terminal leaf */
+  /** Ordered sequence of clickable node IDs down to terminal leaf */
   targetPath: string[];
   /** Node-specific misconception explanation when user clicks a wrong branch */
   wrongHints: Record<string, string>;

@@ -28,14 +28,18 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
     formulaTex: String.raw`H_0:\; \mu = \mu_0 \text{ (或 } \pi_1 = \pi_2\text{)},\quad \alpha = 0.05`,
     maskKeys: ['必写总体参数 μ / π', '默认双侧 α = 0.05'],
     childrenIds: ['ht_var_type'],
+    callout: {
+      text: '若题目问“估计总体均数/率的置信区间”而非比较差异 → 切换顶部「参数估计 · 菱形树」',
+      topicId: '__switch_ci__',
+    },
     auxBadges: [
-      { topicId: 'aux_ladder', label: '💡 三层阶梯', kind: 'principle' },
-      { topicId: 'aux_one_two_tail', label: '⚠️ 单双侧防呆', kind: 'trap' },
+      { topicId: 'aux_ladder', label: '💡 三层阶梯(熟悉)', kind: 'principle' },
+      { topicId: 'aux_one_two_tail', label: '⚠️ 单双侧(了解)', kind: 'trap' },
     ],
     detail: {
       principle:
         '打破教材第 5/6/8 章的章节割裂：考场拿到任何假设检验题，第一步必须用总体参数（希腊字母 μ / π / B=C）建立 H₀ 与 H₁，并按专业知识在看数据之前定死单/双侧与 α；再按结局变量类型竖向分叉，所有末端方法统一汇流到下方计算、查表/SPSS 读 P 值与规范收口！',
-      caliber: '对齐 2022 考纲【掌握】：假设检验小概率反证思想、规范 3 步答题结构与单双侧选择原则。',
+      caliber: '严格对齐 2022 考纲第五章：【掌握】假设检验的步骤；【熟悉】假设检验的基本思想；【了解】单侧检验和双侧检验。',
       workedExample: {
         badge: '规范假设书写示范',
         title: '正确 vs 错误的 H₀ / H₁ 写法对比',
@@ -299,9 +303,9 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
     role: 'decision',
     theme: 'quant',
     level: 'master',
-    conditionTag: '两组独立设计',
+    conditionTag: '两组独立 · 完全随机(掌握) / 齐性(了解)',
     title: '独立样本 t 检验（先验方差齐性）',
-    subtitle: '手算 F = S_大² / S_小²（预检保守 α=0.10）｜ SPSS 盯 Levene Sig.',
+    subtitle: '完全随机 t【掌握】；方差齐性检验【了解】：手算 F 检｜SPSS 盯 Levene Sig.',
     formulaTex: String.raw`F = \frac{S_{\text{大}}^2}{S_{\text{小}}^2} \quad\text{或}\quad \text{Levene Sig.}`,
     maskKeys: ['先验方差齐性', 'Levene Sig.'],
     parentId: 'ht_quant',
@@ -502,7 +506,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
       principle:
         '用 H₀ 下的理论频数 T = (行合计 × 列合计)/n 对照实测频数 A；因 (A−T)² 恒正，偏离全堆在右尾，故 χ² 查表永远只看单侧右尾。大样本独立四格表（未校正）精确等价于两样本率 Z 检验，且 χ² = Z²！',
       caliber:
-        '对齐 2022 考纲：χ² 分布形状特征与基本公式为【熟悉】，三大适用条件判定为【掌握】必考！章节映射：大纲/李晓松第 4 版第 8 章 ⇄ 第 8 版电子参考教材第 9 章。',
+        '对齐 2022 考纲第八章：【熟悉】χ² 检验的基本思想（χ² 分布图形和特征）；【掌握】四格表与配对四格表 χ² 检验；【了解】Fisher 确切概率法。章节映射：大纲/李晓松第 4 版第 8 章 ⇄ 第 8 版电子参考教材第 9 章。',
       workedExample: {
         badge: '暗门② · 常数秒记',
         title: '为什么永远不会把 3.84 和 6.63 背混？',
@@ -682,10 +686,10 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
     id: 'ht_chi_fisher',
     role: 'method',
     theme: 'qual',
-    level: 'master',
-    conditionTag: 'n < 40 或存在 T < 1',
+    level: 'know',
+    conditionTag: 'n < 40 或存在 T < 1（了解）',
     title: 'Fisher 确切概率法',
-    subtitle: '离散超几何分布直接算精确 P（非 χ² 曲线！）',
+    subtitle: '离散超几何分布直接算精确 P（非 χ² 曲线！大纲第八章【了解】）',
     formulaTex: String.raw`P(k) = \frac{r_1!\,r_2!\,c_1!\,c_2!}{n!\,k!\,(r_1-k)!\,(c_1-k)!\,(r_2-c_1+k)!}`,
     maskKeys: ['n < 40 或 T < 1', '超几何精确概率'],
     parentId: 'ht_chi_2x2',
@@ -707,7 +711,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
     detail: {
       principle:
         '样本量过小（n < 40）或存在 T < 1 时，χ² 分布近似失效。Fisher 确切概率法固定行、列边缘合计，按超几何分布直接算出所有不比当前观测表更常见组合的精确概率之和。',
-      caliber: '对齐 2022 考纲【掌握】独立四格表第三档触发条件与 SPSS 读行规范；具体阶乘计算侧重原理理解与软件读表。',
+      caliber: '严格对齐 2022 考纲第八章：【了解】四格表的 Fisher 确切概率法（触发条件 n<40 或 T<1 与 SPSS Crosstabs→Exact 读行规范）。',
       workedExample: {
         badge: '超小样本四格表',
         title: 'n = 17 两疗法疗效比较（Fisher 精确法）',
@@ -886,10 +890,10 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
     id: 'ht_chi_rc',
     role: 'method',
     theme: 'qual',
-    level: 'master',
-    conditionTag: '多组独立率 / 构成比 (R×C)',
+    level: 'familiar',
+    conditionTag: '多组独立率 / 构成比 (R×C · 熟悉)',
     title: 'R × C 列联表 χ² 检验',
-    subtitle: '条件：1≤T<5 不超总格数 1/5 且无 T<1；拒绝只说“不全相等”',
+    subtitle: '条件：1≤T<5 不超总格数 1/5 且无 T<1；拒绝只说“不全相等”（大纲【熟悉】）',
     formulaTex: String.raw`\chi^2 = \sum \frac{(A - T)^2}{T},\quad \nu = (R - 1)(C - 1)`,
     maskKeys: ['1≤T<5 ≤ 1/5 且无 T<1', 'ν = (R−1)(C−1)'],
     parentId: 'ht_qual',
@@ -915,7 +919,7 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
     detail: {
       principle:
         '用于多组率比较、多组构成比比较或双向无序分类变量独立性检验。不满足 T<5≤1/5 或有 T<1 时：① 增样本；② 专业合理合并行列；③ 改用 SPSS Fisher-Freeman-Halton Exact 精确法。',
-      caliber: '对齐 2022 考纲【掌握】行×列表适用条件（如 5×2 共 10 格，最多允许 2 格 T<5）。',
+      caliber: '严格对齐 2022 考纲第八章：【熟悉】R×C 列联表资料的 χ² 检验（多样本率、多构成比比较与注意事项，如 5×2 共 10 格最多允许 2 格 1≤T<5）。',
       workedExample: {
         badge: 'PPT 例 8-3 原题详解',
         title: 'A / B / C 三种高血压治疗方案有效率对比 (3×2)',
@@ -1043,8 +1047,8 @@ export const HYPOTHESIS_NODES: TreeNodeSpec[] = [
     parentId: 'ht_pvalue',
     edgeLabel: '对比 P 与 α 下结论',
     auxBadges: [
-      { topicId: 'aux_errors_power', label: '⚠️ 两类错误', kind: 'trap' },
-      { topicId: 'aux_8_redlines', label: '🚫 8大红线', kind: 'trap' },
+      { topicId: 'aux_errors_power', label: '⚠️ 两类错误(熟悉)', kind: 'trap' },
+      { topicId: 'aux_8_redlines', label: '🚫 注意事项(了解)', kind: 'trap' },
       { topicId: '__open_power__', label: '📈 效能调节', kind: 'power' },
     ],
     detail: {

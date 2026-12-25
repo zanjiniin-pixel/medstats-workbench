@@ -36,23 +36,25 @@ export interface LayoutConfig {
 
 function estimateNodeSize(spec: TreeNodeSpec, isConverge: boolean): { width: number; height: number } {
   if (isConverge) {
-    if (spec.id === 'ht_stat' || spec.id === 'ci_calc') return { width: 480, height: 224 };
-    if (spec.id === 'ht_pvalue') return { width: 480, height: 232 };
-    return { width: 480, height: 204 };
+    if (spec.id === 'ht_stat' || spec.id === 'ci_calc') return { width: 490, height: 228 };
+    if (spec.id === 'ht_pvalue' || spec.id === 'ci_notes' || spec.id === 'ci_interpret')
+      return { width: 490, height: 242 };
+    return { width: 490, height: 218 };
   }
   if (spec.role === 'entry' || spec.role === 'gate') {
-    return { width: 400, height: spec.formulaTex ? 186 : 158 };
+    const extraCallout = spec.callout ? 36 : 0;
+    return { width: 410, height: (spec.formulaTex ? 190 : 162) + extraCallout };
   }
   if (spec.role === 'category') {
-    return { width: 348, height: spec.callout ? 248 : 206 };
+    return { width: 354, height: spec.callout ? 252 : 210 };
   }
   if (spec.role === 'decision') {
-    return { width: 306, height: 192 };
+    return { width: 312, height: 196 };
   }
   // Compact terminal method card
   return {
-    width: 294,
-    height: spec.formulaTex ? 202 : 166,
+    width: 298,
+    height: spec.formulaTex ? 208 : 168,
   };
 }
 
@@ -157,15 +159,15 @@ export function buildVerticalDiamondGraph(cfg: LayoutConfig): {
     if (!hasVisibleChild && firstConvergeId) {
       const isContrastRef = spec.id === 'ci_ref_range';
       const targetId =
-        isContrastRef && cfg.convergeIds.length > 1
-          ? cfg.convergeIds[cfg.convergeIds.length - 1]
+        isContrastRef && cfg.convergeIds.includes('ci_notes')
+          ? 'ci_notes'
           : firstConvergeId;
       rawEdges.push({
         id: `ec-${spec.id}-${targetId}`,
         source: spec.id,
         target: targetId,
         label: isContrastRef
-          ? '严格区分 (S vs SE)'
+          ? '严格对比 (S vs SE)'
           : spec.isTerminalMethod
             ? undefined
             : '展开细分 / 汇流',
@@ -190,6 +192,7 @@ export function buildVerticalDiamondGraph(cfg: LayoutConfig): {
   });
 
   const sizes = new Map<string, { width: number; height: number }>();
+  // Also respect syllabus dimming on convergence nodes!
   for (const id of visibleIds) {
     const spec = cfg.nodeMap[id];
     const sz = estimateNodeSize(spec, convergeSet.has(id));
@@ -209,6 +212,7 @@ export function buildVerticalDiamondGraph(cfg: LayoutConfig): {
 
   // 4. Emit React Flow nodes with zero hardcoded positions
   const rfNodes: Node<DagNodeData>[] = [];
+  // Also respect syllabus dimming on convergence nodes!
   for (const id of visibleIds) {
     const spec = cfg.nodeMap[id];
     const pos = g.node(id);
@@ -259,8 +263,7 @@ export function buildVerticalDiamondGraph(cfg: LayoutConfig): {
     const inPath =
       hasHighlight &&
       cfg.highlightNodeIds.has(e.source) &&
-      cfg.highlightNodeIds.has(e.target) &&
-      !e.isContrast;
+      cfg.highlightNodeIds.has(e.target);
 
     const stroke = inPath ? '#B91C3A' : e.themeColor;
     const opacity = hasHighlight ? (inPath ? 1 : 0.16) : e.isConverge ? 0.62 : 0.88;
@@ -321,10 +324,15 @@ export function computeCausalPath(
     cur = cur.parentId ? nodeMap[cur.parentId] : undefined;
   }
 
-  // If the clicked node is a terminal method (or a non-convergence node), also light up the full convergence spine!
+  // If the clicked node is a terminal method (or a non-convergence node), also light up its convergence spine!
+  // Special case: ci_ref_range connects directly to ci_notes (contrast), bypassing ci_calc
   if (!convergeSet.has(nodeId)) {
-    for (const cid of convergeIds) {
-      path.add(cid);
+    const startIdx =
+      nodeId === 'ci_ref_range' && convergeIds.includes('ci_notes')
+        ? convergeIds.indexOf('ci_notes')
+        : 0;
+    for (let i = startIdx; i < convergeIds.length; i++) {
+      path.add(convergeIds[i]);
     }
   } else {
     // Clicked a convergence node itself -> include downstream convergence nodes

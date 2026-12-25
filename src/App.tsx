@@ -12,6 +12,7 @@ import {
   CI_DEFAULT_PROFILE,
   CI_NODE_MAP,
   CI_NODES,
+  CI_TERMINAL_IDS,
   DEFAULT_CI_EXPANDED,
 } from './data/ciTree';
 import { AUX_TOPIC_LIST, AUX_TOPICS } from './data/auxTopics';
@@ -29,8 +30,8 @@ import { DecisionCanvas, type CanvasCallbacks } from './components/DecisionCanva
 import { EquivalenceWorkbench } from './components/EquivalenceWorkbench';
 import { DetailDrawer, type DrawerTarget } from './components/DetailDrawer';
 import { ValidatorModal } from './components/ValidatorModal';
-import { PowerSimulatorModal } from './components/PowerSimulatorModal';
-import { BlindQuizBar } from './components/BlindQuizBar';
+import { PowerSimulatorModal, type SimulatorTab } from './components/PowerSimulatorModal';
+import { BlindQuizBar, type QuizScope } from './components/BlindQuizBar';
 import { HelpModal } from './components/HelpModal';
 
 interface SearchResultItem {
@@ -102,6 +103,8 @@ export default function App() {
   const [validatorPreset, setValidatorPreset] = useState<PresetKey | null>(null);
   const [validatorPresetNonce, setValidatorPresetNonce] = useState<number>(0);
   const [powerSimOpen, setPowerSimOpen] = useState<boolean>(false);
+  const [powerSimTab, setPowerSimTab] = useState<SimulatorTab>('power');
+  const [powerSimNonce, setPowerSimNonce] = useState<number>(0);
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
   // Search state
@@ -109,8 +112,9 @@ export default function App() {
   const [searchIdx, setSearchIdx] = useState<number>(0);
   const [searchHitNodeId, setSearchHitNodeId] = useState<string | null>(null);
 
-  // Blind Quiz Mode state (Module B)
+  // Blind Quiz Mode state (supports Hypothesis Testing + Parameter Estimation!)
   const [quizMode, setQuizMode] = useState<boolean>(false);
+  const [quizScope, setQuizScope] = useState<QuizScope>('all');
   const [quizIdx, setQuizIdx] = useState<number>(0);
   const [quizSolvedSteps, setQuizSolvedSteps] = useState<string[]>([]);
   const [quizWrongHint, setQuizWrongHint] = useState<string | null>(null);
@@ -152,7 +156,14 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Full-text search across View 1 + View 2 + all 13 decoupled aux topics
+  const openSimulator = useCallback((tab?: SimulatorTab) => {
+    const targetTab: SimulatorTab = tab ?? (activeView === 'ci' ? 'ci_precision' : 'power');
+    setPowerSimTab(targetTab);
+    setPowerSimNonce((v) => v + 1);
+    setPowerSimOpen(true);
+  }, [activeView]);
+
+  // Full-text search across View 1 + View 2 + all 14 decoupled aux topics
   const searchResults = useMemo<SearchResultItem[]>(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -213,26 +224,23 @@ export default function App() {
     return hits;
   }, [searchQuery]);
 
-  const jumpToSearchHit = useCallback(
-    (item: SearchResultItem) => {
-      setQuizMode(false);
-      setActiveView(item.view);
-      setSearchHitNodeId(item.nodeId);
-      if (item.view === 'hypothesis') {
-        setHtExpanded((prev) => expandAncestors(item.nodeId, HYPOTHESIS_NODE_MAP, prev));
-        setHtSelectedId(item.nodeId);
-      } else if (item.view === 'ci') {
-        setCiExpanded((prev) => expandAncestors(item.nodeId, CI_NODE_MAP, prev));
-        setCiSelectedId(item.nodeId);
-      }
-      setFocusNodeId(item.nodeId);
-      setFocusNonce((v) => v + 1);
-      if (item.kind === 'aux' && item.auxId && AUX_TOPICS[item.auxId]) {
-        setDrawerTarget({ kind: 'aux', topic: AUX_TOPICS[item.auxId] });
-      }
-    },
-    []
-  );
+  const jumpToSearchHit = useCallback((item: SearchResultItem) => {
+    setQuizMode(false);
+    setActiveView(item.view);
+    setSearchHitNodeId(item.nodeId);
+    if (item.view === 'hypothesis') {
+      setHtExpanded((prev) => expandAncestors(item.nodeId, HYPOTHESIS_NODE_MAP, prev));
+      setHtSelectedId(item.nodeId);
+    } else if (item.view === 'ci') {
+      setCiExpanded((prev) => expandAncestors(item.nodeId, CI_NODE_MAP, prev));
+      setCiSelectedId(item.nodeId);
+    }
+    setFocusNodeId(item.nodeId);
+    setFocusNonce((v) => v + 1);
+    if (item.kind === 'aux' && item.auxId && AUX_TOPICS[item.auxId]) {
+      setDrawerTarget({ kind: 'aux', topic: AUX_TOPICS[item.auxId] });
+    }
+  }, []);
 
   const handleSearchChange = (q: string) => {
     setSearchQuery(q);
@@ -258,69 +266,96 @@ export default function App() {
     jumpToSearchHit(searchResults[next]);
   };
 
-  // Blind Quiz helpers
-  const activeQuiz = QUIZ_BANK[quizIdx % QUIZ_BANK.length];
+  // Filtered Blind Quiz pool
+  const filteredQuizList = useMemo(() => {
+    if (quizScope === 'all') return QUIZ_BANK;
+    return QUIZ_BANK.filter((q) => q.targetView === quizScope);
+  }, [quizScope]);
+
+  const safeQuizIdx = quizIdx % Math.max(1, filteredQuizList.length);
+  const activeQuiz = filteredQuizList[safeQuizIdx] ?? QUIZ_BANK[0];
   const quizCompleted = quizMode && quizSolvedSteps.length >= activeQuiz.targetPath.length;
 
-  const startQuizQuestion = useCallback((idx: number) => {
-    setQuizIdx(idx);
-    setQuizSolvedSteps([]);
-    setQuizWrongHint(null);
-    setQuizWrongFlashId(null);
-    setQuizHadMistake(false);
-    setDrawerTarget(null);
-    setHtSelectedId(null);
-    setActiveView('hypothesis');
-    // Show entry + var_type + quantitative/qualitative candidates immediately
-    setHtExpanded({
-      ht_entry: true,
-      ht_var_type: true,
-      ht_quant: false,
-      ht_qual: false,
-      ht_ind_t: false,
-      ht_chi_2x2: false,
-      ht_mcnemar: false,
-    });
-    setFitTrigger((v) => v + 1);
-  }, []);
+  const startQuizQuestion = useCallback(
+    (idx: number, scopeOverride?: QuizScope) => {
+      const sc = scopeOverride ?? quizScope;
+      const list = sc === 'all' ? QUIZ_BANK : QUIZ_BANK.filter((q) => q.targetView === sc);
+      const q = list[idx % Math.max(1, list.length)] ?? QUIZ_BANK[0];
+      setQuizIdx(idx % Math.max(1, list.length));
+      setQuizSolvedSteps([]);
+      setQuizWrongHint(null);
+      setQuizWrongFlashId(null);
+      setQuizHadMistake(false);
+      setDrawerTarget(null);
+      setHtSelectedId(null);
+      setCiSelectedId(null);
+      setActiveView(q.targetView);
+
+      if (q.targetView === 'hypothesis') {
+        setHtExpanded({
+          ht_entry: true,
+          ht_var_type: true,
+          ht_quant: false,
+          ht_qual: false,
+          ht_ind_t: false,
+          ht_chi_2x2: false,
+          ht_mcnemar: false,
+        });
+      } else {
+        setCiExpanded({
+          ci_entry: true,
+          ci_sampling: false,
+          ci_hub: false,
+          ci_mean_branch: false,
+        });
+      }
+      setFitTrigger((v) => v + 1);
+    },
+    [quizScope]
+  );
 
   const handleToggleQuiz = () => {
     if (quizMode) {
       setQuizMode(false);
       setQuizWrongHint(null);
       setHtExpanded(DEFAULT_HT_EXPANDED);
+      setCiExpanded(DEFAULT_CI_EXPANDED);
       setHtSelectedId(null);
+      setCiSelectedId(null);
       setFitTrigger((v) => v + 1);
       showToast('已退出听题寻路盲测模式');
     } else {
+      const initialScope: QuizScope = activeView === 'ci' ? 'ci' : 'all';
+      setQuizScope(initialScope);
       setQuizMode(true);
-      startQuizQuestion(quizIdx);
-      showToast('已进入听题寻路盲测模式：请根据临床题干逐层点选节点！');
+      startQuizQuestion(0, initialScope);
+      showToast('已进入听题寻路盲测（涵盖假设检验 + 参数估计）：请逐层点选节点！');
     }
   };
 
-  // Quiz step validation when user clicks a node on the canvas
   const handleQuizNodeClick = useCallback(
     (nodeId: string) => {
+      const isCiQuiz = activeQuiz.targetView === 'ci';
+      const qMap = isCiQuiz ? CI_NODE_MAP : HYPOTHESIS_NODE_MAP;
+      const qConv: readonly string[] = isCiQuiz ? CI_CONVERGE_IDS : HT_CONVERGE_IDS;
+      const ignoreRoots = isCiQuiz ? ['ci_entry'] : ['ht_entry', 'ht_var_type'];
+
       if (quizCompleted) {
-        // After solving, allow inspecting any node normally
-        const spec = HYPOTHESIS_NODE_MAP[nodeId];
+        const spec = qMap[nodeId];
         if (spec) setDrawerTarget({ kind: 'node', node: spec });
         return;
       }
 
       const stepIdx = quizSolvedSteps.length;
       const expectedNodeId = activeQuiz.targetPath[stepIdx];
-      const expectedParentId = HYPOTHESIS_NODE_MAP[expectedNodeId]?.parentId;
-      const clickedSpec = HYPOTHESIS_NODE_MAP[nodeId];
+      const expectedParentId = qMap[expectedNodeId]?.parentId;
+      const clickedSpec = qMap[nodeId];
       if (!clickedSpec) return;
 
-      // Ignore clicks on entry / already solved ancestors / convergence nodes
       if (
-        nodeId === 'ht_entry' ||
-        nodeId === 'ht_var_type' ||
+        ignoreRoots.includes(nodeId) ||
         quizSolvedSteps.includes(nodeId) ||
-        (HT_CONVERGE_IDS as readonly string[]).includes(nodeId)
+        qConv.includes(nodeId)
       ) {
         return;
       }
@@ -332,8 +367,8 @@ export default function App() {
         setQuizWrongFlashId(null);
 
         if (nextSolved.length >= activeQuiz.targetPath.length) {
-          // Completed entire path! Light up full vertical diamond!
-          setHtSelectedId(nodeId);
+          if (isCiQuiz) setCiSelectedId(nodeId);
+          else setHtSelectedId(nodeId);
           setQuizAttemptedCount((c) => c + 1);
           if (!quizHadMistake) {
             setQuizFirstTryCount((c) => c + 1);
@@ -343,12 +378,11 @@ export default function App() {
           }
           showToast('🎉 选法正确！完整因果闭环已点亮');
         } else {
-          // Expand the solved node to reveal next decision tier
-          setHtExpanded((prev) => ({ ...prev, [nodeId]: true }));
+          if (isCiQuiz) setCiExpanded((prev) => ({ ...prev, [nodeId]: true }));
+          else setHtExpanded((prev) => ({ ...prev, [nodeId]: true }));
         }
         setFitTrigger((v) => v + 1);
       } else {
-        // Wrong branch clicked -> targeted anti-trap diagnostic feedback
         setQuizHadMistake(true);
         setQuizWrongFlashId(nodeId);
         window.setTimeout(() => setQuizWrongFlashId(null), 500);
@@ -356,7 +390,7 @@ export default function App() {
         const hint =
           activeQuiz.wrongHints[nodeId] ||
           (clickedSpec.parentId !== expectedParentId
-            ? `请先在当前蓝框高亮的这一层（${HYPOTHESIS_NODE_MAP[expectedParentId ?? '']?.title ?? '当前分支'} 的子节点）中做选择！`
+            ? `请先在当前蓝框候选层级（${qMap[expectedParentId ?? '']?.title ?? '当前分支'} 的子节点）中做选择！`
             : activeQuiz.defaultWrongHint);
         setQuizWrongHint(hint);
       }
@@ -372,7 +406,6 @@ export default function App() {
   const curConvergeIds = isHtView ? HT_CONVERGE_IDS : CI_CONVERGE_IDS;
   const curSelectedId = isHtView ? htSelectedId : ciSelectedId;
 
-  // Dynamic convergence profile based on selected leaf (or quiz solved leaf)
   const activeConvergenceProfile = useMemo<DynamicConvergenceProfile>(() => {
     if (isHtView) {
       const sel = curSelectedId ? HYPOTHESIS_NODE_MAP[curSelectedId] : undefined;
@@ -382,23 +415,32 @@ export default function App() {
     return sel?.convergenceProfile ?? CI_DEFAULT_PROFILE;
   }, [isHtView, curSelectedId]);
 
-  // Compute highlighted causal path
   const highlightNodeIds = useMemo(() => {
-    if (quizMode) {
+    if (quizMode && activeView === activeQuiz.targetView) {
+      const qMap = activeQuiz.targetView === 'ci' ? CI_NODE_MAP : HYPOTHESIS_NODE_MAP;
+      const qConv = activeQuiz.targetView === 'ci' ? CI_CONVERGE_IDS : HT_CONVERGE_IDS;
       if (quizCompleted) {
         const leaf = activeQuiz.targetPath[activeQuiz.targetPath.length - 1];
-        return computeCausalPath(leaf, HYPOTHESIS_NODE_MAP, HT_CONVERGE_IDS);
+        return computeCausalPath(leaf, qMap, qConv);
       }
-      // During quiz, don't leak answer; only highlight already-solved prefix
       if (quizSolvedSteps.length === 0) return new Set<string>();
-      const s = new Set<string>(['ht_entry', 'ht_var_type', ...quizSolvedSteps]);
-      return s;
+      const prefixRoots =
+        activeQuiz.targetView === 'ci' ? ['ci_entry'] : ['ht_entry', 'ht_var_type'];
+      return new Set<string>([...prefixRoots, ...quizSolvedSteps]);
     }
     if (!curSelectedId) return new Set<string>();
     return computeCausalPath(curSelectedId, curNodeMap, curConvergeIds);
-  }, [quizMode, quizCompleted, activeQuiz, quizSolvedSteps, curSelectedId, curNodeMap, curConvergeIds]);
+  }, [
+    quizMode,
+    activeView,
+    activeQuiz,
+    quizCompleted,
+    quizSolvedSteps,
+    curSelectedId,
+    curNodeMap,
+    curConvergeIds,
+  ]);
 
-  // Syllabus dimmed set
   const syllabusDimIds = useMemo(() => {
     const dim = new Set<string>();
     if (syllabusFilter === 'all') return dim;
@@ -409,14 +451,13 @@ export default function App() {
     return dim;
   }, [curNodes, syllabusFilter]);
 
-  // Quiz next expected parent ID (highlights eligible options neutrally in blue)
   const quizNextParentId = useMemo(() => {
-    if (!quizMode || quizCompleted) return null;
+    if (!quizMode || quizCompleted || activeView !== activeQuiz.targetView) return null;
+    const qMap = activeQuiz.targetView === 'ci' ? CI_NODE_MAP : HYPOTHESIS_NODE_MAP;
     const nextTargetId = activeQuiz.targetPath[quizSolvedSteps.length];
-    return HYPOTHESIS_NODE_MAP[nextTargetId]?.parentId ?? null;
-  }, [quizMode, quizCompleted, activeQuiz, quizSolvedSteps]);
+    return qMap[nextTargetId]?.parentId ?? null;
+  }, [quizMode, quizCompleted, activeView, activeQuiz, quizSolvedSteps]);
 
-  // Automatic Dagre Vertical Diamond Layout (zero hardcoded coords!)
   const { rfNodes, rfEdges } = useMemo(() => {
     if (activeView === 'equivalence') return { rfNodes: [], rfEdges: [] };
     return buildVerticalDiamondGraph({
@@ -429,13 +470,14 @@ export default function App() {
       syllabusDimIds,
       searchHitId: searchHitNodeId,
       convergenceProfile: activeConvergenceProfile,
-      quizMode,
+      quizMode: quizMode && activeView === activeQuiz.targetView,
       quizSolvedIds: new Set(quizSolvedSteps),
       quizNextParentId,
       quizWrongNodeId: quizWrongFlashId,
     });
   }, [
     activeView,
+    activeQuiz.targetView,
     curNodes,
     curNodeMap,
     curExpanded,
@@ -482,18 +524,18 @@ export default function App() {
     setValidatorOpen(true);
   }, []);
 
-  const handleOpenAux = useCallback(
-    (topicId: string, parentNode?: TreeNodeSpec) => {
-      const topic = AUX_TOPICS[topicId];
-      if (!topic) return;
-      setDrawerTarget({ kind: 'aux', topic, parentNode });
-    },
-    []
-  );
+  const handleOpenAux = useCallback((topicId: string, parentNode?: TreeNodeSpec) => {
+    const topic = AUX_TOPICS[topicId];
+    if (!topic) return;
+    setDrawerTarget((prev) => {
+      if (!prev) setFitTrigger((t) => t + 1);
+      return { kind: 'aux', topic, parentNode };
+    });
+  }, []);
 
   const handleCanvasNodeClick = useCallback(
     (nodeId: string) => {
-      if (quizMode) {
+      if (quizMode && activeView === activeQuiz.targetView) {
         handleQuizNodeClick(nodeId);
         return;
       }
@@ -507,13 +549,16 @@ export default function App() {
         }
       } else {
         setCiSelectedId(nodeId);
+        if (spec.isTerminalMethod) {
+          showToast(`已高亮参数估计路径：${spec.title} → 下方汇流卡已同步 SE 与注意事项`);
+        }
       }
       setDrawerTarget((prev) => {
         if (!prev) setFitTrigger((t) => t + 1);
         return { kind: 'node', node: spec };
       });
     },
-    [curNodeMap, handleQuizNodeClick, isHtView, quizMode, showToast]
+    [activeQuiz.targetView, activeView, curNodeMap, handleQuizNodeClick, isHtView, quizMode, showToast]
   );
 
   const canvasCallbacks = useMemo<CanvasCallbacks>(
@@ -526,14 +571,26 @@ export default function App() {
       },
       onOpenDetail: (nodeId) => {
         const spec = curNodeMap[nodeId];
-        if (spec) setDrawerTarget({ kind: 'node', node: spec });
+        if (spec) {
+          setDrawerTarget((prev) => {
+            if (!prev) setFitTrigger((t) => t + 1);
+            return { kind: 'node', node: spec };
+          });
+        }
       },
       onOpenValidatorPreset: handleOpenValidatorPreset,
-      onOpenPowerSim: () => setPowerSimOpen(true),
+      onOpenPowerSim: openSimulator,
+      onSwitchView: (v) => {
+        setActiveView(v);
+        setDrawerTarget(null);
+        setFitTrigger((t) => t + 1);
+      },
       maskMode,
-      quizMode,
+      quizMode: quizMode && activeView === activeQuiz.targetView,
     }),
     [
+      activeQuiz.targetView,
+      activeView,
       curNodeMap,
       curSelectedId,
       handleCanvasNodeClick,
@@ -541,12 +598,13 @@ export default function App() {
       handleOpenValidatorPreset,
       handleToggleExpand,
       maskMode,
+      openSimulator,
       quizMode,
     ]
   );
 
-  // Quick-jump leaf method bar in View 1
-  const jumpToMethodLeaf = (leafId: string) => {
+  // Quick-jump leaf method bar for View 1 & View 2
+  const jumpToHtLeaf = (leafId: string) => {
     setHtExpanded((prev) => {
       let base = accordionMode ? { ...DEFAULT_HT_EXPANDED } : { ...prev };
       base = expandAncestors(leafId, HYPOTHESIS_NODE_MAP, base);
@@ -558,12 +616,20 @@ export default function App() {
     if (spec) showToast(`已推演完整闭环：${spec.title}`);
   };
 
+  const jumpToCiLeaf = (leafId: string) => {
+    setCiExpanded((prev) => expandAncestors(leafId, CI_NODE_MAP, prev));
+    setCiSelectedId(leafId);
+    setFitTrigger((v) => v + 1);
+    const spec = CI_NODE_MAP[leafId];
+    if (spec) showToast(`已推演参数估计闭环：${spec.title}`);
+  };
+
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#F4F7FA]">
       <TopCommandBar
         activeView={activeView}
         onChangeView={(v) => {
-          if (quizMode && v !== 'hypothesis') setQuizMode(false);
+          if (quizMode) setQuizMode(false);
           setActiveView(v);
           setDrawerTarget(null);
           setFitTrigger((t) => t + 1);
@@ -573,10 +639,10 @@ export default function App() {
           setSyllabusFilter(f);
           showToast(
             f === 'master'
-              ? '冲刺模式：仅高亮【掌握】核心考点'
+              ? '严格对齐 2022 大纲：仅高亮【掌握】核心考点'
               : f === 'mf'
-                ? '已筛选：【掌握 + 熟悉】重点考点'
-                : '已恢复全量考纲视图'
+                ? '严格对齐 2022 大纲：高亮【掌握 + 熟悉】考点'
+                : '已恢复全量考纲视图（掌握 / 熟悉 / 了解）'
           );
         }}
         accordionMode={accordionMode}
@@ -589,7 +655,7 @@ export default function App() {
         maskMode={maskMode}
         onToggleMask={() => {
           setMaskMode((v) => {
-            showToast(!v ? '🙈 公式遮罩已开启：悬停或点击公式原地翻牌' : '已退出公式遮罩模式');
+            showToast(!v ? '公式遮罩已开启：悬停或点击公式原地翻牌' : '已退出公式遮罩模式');
             return !v;
           });
         }}
@@ -626,15 +692,15 @@ export default function App() {
         }}
         onFitView={() => setFitTrigger((t) => t + 1)}
         onOpenValidator={() => setValidatorOpen(true)}
-        onOpenPowerSim={() => setPowerSimOpen(true)}
+        onOpenPowerSim={() => openSimulator()}
         onOpenHelp={() => setHelpOpen(true)}
       />
 
-      {/* Slim Quick Method Deduction Bar (View 1 normal mode only) */}
+      {/* Slim Quick Deduction Bar (View 1: 10 Hypothesis Methods) */}
       {activeView === 'hypothesis' && !quizMode && (
         <div className="relative z-20 bg-white/90 border-b border-slate-200 px-3 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto slim-scroll shrink-0">
           <span className="text-[11px] font-extrabold text-slate-500 whitespace-nowrap shrink-0">
-            ⚡ 10 大方法选法推演：
+            ⚡ 10 大假设检验选法推演：
           </span>
           {HYPOTHESIS_TERMINAL_IDS.map((id) => {
             const sp = HYPOTHESIS_NODE_MAP[id];
@@ -647,7 +713,7 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => jumpToMethodLeaf(id)}
+                onClick={() => jumpToHtLeaf(id)}
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
                   active
                     ? 'bg-[#B91C3A] text-white border-[#B91C3A] shadow-xs'
@@ -663,22 +729,59 @@ export default function App() {
         </div>
       )}
 
-      {/* Module B: Blind Quiz Mode HUD */}
-      {quizMode && activeView === 'hypothesis' && (
+      {/* Slim Quick Deduction Bar (View 2: Full 8 Parameter Estimation Paths) */}
+      {activeView === 'ci' && !quizMode && (
+        <div className="relative z-20 bg-white/90 border-b border-slate-200 px-3 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto slim-scroll shrink-0">
+          <span className="text-[11px] font-extrabold text-slate-500 whitespace-nowrap shrink-0">
+            ⚡ 参数估计 8 路径推演：
+          </span>
+          {CI_TERMINAL_IDS.map((id) => {
+            const sp = CI_NODE_MAP[id];
+            const active = ciSelectedId === id;
+            const shortTitle = sp.title.replace(/（.*）/g, '').replace(/\(.*\)/g, '');
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => jumpToCiLeaf(id)}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
+                  active
+                    ? 'bg-[#B91C3A] text-white border-[#B91C3A] shadow-xs'
+                    : sp.theme === 'warn'
+                      ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                      : 'bg-teal-50/80 text-teal-900 border-teal-200 hover:bg-teal-100'
+                }`}
+              >
+                {shortTitle}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Module B: Blind Quiz Mode HUD (Hypothesis Testing + Parameter Estimation!) */}
+      {quizMode && (
         <BlindQuizBar
+          scope={quizScope}
+          onChangeScope={(sc) => {
+            setQuizScope(sc);
+            startQuizQuestion(0, sc);
+          }}
           question={activeQuiz}
-          questionIndex={quizIdx}
-          totalQuestions={QUIZ_BANK.length}
+          questionIndex={safeQuizIdx}
+          totalQuestions={filteredQuizList.length}
           solvedSteps={quizSolvedSteps}
           isCompleted={quizCompleted}
           wrongFeedback={quizWrongHint}
           firstTryCorrectCount={quizFirstTryCount}
           attemptedCount={quizAttemptedCount}
           streak={quizStreak}
-          onNext={() => startQuizQuestion((quizIdx + 1) % QUIZ_BANK.length)}
+          onNext={() => startQuizQuestion((safeQuizIdx + 1) % filteredQuizList.length)}
           onRandom={() => {
-            let next = Math.floor(Math.random() * QUIZ_BANK.length);
-            if (next === quizIdx && QUIZ_BANK.length > 1) next = (next + 1) % QUIZ_BANK.length;
+            let next = Math.floor(Math.random() * filteredQuizList.length);
+            if (next === safeQuizIdx && filteredQuizList.length > 1) {
+              next = (next + 1) % filteredQuizList.length;
+            }
             startQuizQuestion(next);
           }}
           onExit={handleToggleQuiz}
@@ -717,7 +820,7 @@ export default function App() {
           onSelectAux={(tid, parentNode) => handleOpenAux(tid, parentNode)}
           onBackToNode={(node) => setDrawerTarget({ kind: 'node', node })}
           onOpenValidatorPreset={handleOpenValidatorPreset}
-          onOpenPowerSim={() => setPowerSimOpen(true)}
+          onOpenPowerSim={openSimulator}
         />
       </div>
 
@@ -730,8 +833,13 @@ export default function App() {
         onNotify={showToast}
       />
 
-      {/* Module A: α / β / Power Dual-Peak Simulator */}
-      <PowerSimulatorModal open={powerSimOpen} onClose={() => setPowerSimOpen(false)} />
+      {/* Interactive Dual Simulator: α/β Dual-Peak + CI Precision vs Reference Range */}
+      <PowerSimulatorModal
+        open={powerSimOpen}
+        initialTab={powerSimTab}
+        tabNonce={powerSimNonce}
+        onClose={() => setPowerSimOpen(false)}
+      />
 
       {/* Help Modal */}
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />

@@ -579,10 +579,10 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
             ))}
           </div>
 
-          {/* 17 Classic Presets */}
+          {/* 18 Classic Presets */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-extrabold text-slate-500 mr-1">
-              📚 17 道经典原题一键填入：
+              📚 {PRESET_LIST.length} 道经典原题一键填入：
             </span>
             {PRESET_LIST.map((p) => (
               <button

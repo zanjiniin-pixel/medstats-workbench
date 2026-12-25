@@ -16,7 +16,7 @@ interface DetailDrawerProps {
   onSelectAux: (topicId: string, parentNode?: TreeNodeSpec) => void;
   onBackToNode: (node: TreeNodeSpec) => void;
   onOpenValidatorPreset: (preset?: PresetKey) => void;
-  onOpenPowerSim: () => void;
+  onOpenPowerSim: (tab?: 'power' | 'ci_precision') => void;
 }
 
 const LEVEL_META: Record<SyllabusLevel, { text: string; cls: string }> = {
@@ -46,8 +46,12 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
     detail.workedExample?.preset ||
     (isNode ? target.node.convergenceProfile?.preset : undefined);
 
-  const attachedBadges = parentNode?.auxBadges?.filter((b) => b.topicId !== '__open_power__') ?? [];
+  const attachedBadges =
+    parentNode?.auxBadges?.filter(
+      (b) => b.topicId !== '__open_power__' && b.topicId !== '__open_ci_sim__'
+    ) ?? [];
   const hasPowerBadge = parentNode?.auxBadges?.some((b) => b.topicId === '__open_power__');
+  const hasCiSimBadge = parentNode?.auxBadges?.some((b) => b.topicId === '__open_ci_sim__');
 
   return (
     <>
@@ -115,10 +119,19 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             {hasPowerBadge && (
               <button
                 type="button"
-                onClick={onOpenPowerSim}
+                onClick={() => onOpenPowerSim('power')}
                 className="rounded-full px-2.5 py-1 text-[11px] font-bold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 transition-colors"
               >
                 📈 打开 α/β 双峰模拟器
+              </button>
+            )}
+            {hasCiSimBadge && (
+              <button
+                type="button"
+                onClick={() => onOpenPowerSim('ci_precision')}
+                className="rounded-full px-2.5 py-1 text-[11px] font-bold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 transition-colors"
+              >
+                📏 打开 CI 精密度 &amp; 参考值模拟
               </button>
             )}
           </div>
@@ -236,19 +249,32 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             </div>
           )}
 
-          {/* Quick Jump to Related Aux Topics if viewing an aux topic */}
+          {/* Quick Jump to Related Simulators if viewing an aux topic */}
           {!isNode && target.topic.id === 'aux_errors_power' && (
             <button
               type="button"
               onClick={() => {
                 onClose();
-                onOpenPowerSim();
+                onOpenPowerSim('power');
               }}
               className="w-full rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-extrabold text-xs py-2.5 px-3 transition-colors"
             >
               📈 打开 α / β / 检验效能双峰动态模拟器（实操高原双峰图）
             </button>
           )}
+          {!isNode &&
+            (target.topic.id === 'aux_ref_vs_ci' || target.topic.id === 'aux_ci_notes') && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenPowerSim('ci_precision');
+                }}
+                className="w-full rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-extrabold text-xs py-2.5 px-3 transition-colors"
+              >
+                📏 打开 CI 精密度 &amp; 参考值范围同屏对比模拟器
+              </button>
+            )}
         </div>
 
         {/* Footer */}

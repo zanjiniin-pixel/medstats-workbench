@@ -7,6 +7,7 @@ export type VarOpt = 'auto' | 'eq' | 'un';
 
 export type PresetKey =
   | 'pulse'
+  | 'sigma_known'
   | 'boy150'
   | 'mountain'
   | 'plateau'
@@ -69,6 +70,19 @@ export const PRESET_LIST: PresetConfig[] = [
     n: 25,
     mu0: 70,
     sigma: 'no',
+    alpha: '0.05',
+    tail: 'two',
+  },
+  {
+    key: 'sigma_known',
+    label: '例1 已知σ=4.9 Z法CI',
+    chipTone: 'teal',
+    mode: 'mean_ci',
+    xbar: 121.7,
+    sd: 4.9,
+    n: 25,
+    mu0: 123.7,
+    sigma: 'yes',
     alpha: '0.05',
     tail: 'two',
   },
