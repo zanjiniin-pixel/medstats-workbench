@@ -88,9 +88,9 @@ export default function App() {
   const [accordionMode, setAccordionMode] = useState<boolean>(true);
   const [scrollMode, setScrollMode] = useState<CanvasScrollMode>(() => {
     try {
-      return window.localStorage.getItem('medstats_scroll_mode') === 'zoom' ? 'zoom' : 'pan';
+      return window.localStorage.getItem('medstats_scroll_mode_v2') === 'pan' ? 'pan' : 'zoom';
     } catch {
-      return 'pan';
+      return 'zoom';
     }
   });
   const [maskMode, setMaskMode] = useState<boolean>(false);
@@ -195,10 +195,10 @@ export default function App() {
 
       if (e.key === '/') {
         e.preventDefault();
-        window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
           searchInputRef.current?.focus();
           searchInputRef.current?.select();
-        });
+        }, 30);
         return;
       }
       if (e.key === '0') {
@@ -745,16 +745,16 @@ export default function App() {
         scrollMode={scrollMode}
         onToggleScrollMode={() => {
           setScrollMode((prev) => {
-            const next: CanvasScrollMode = prev === 'pan' ? 'zoom' : 'pan';
+            const next: CanvasScrollMode = prev === 'zoom' ? 'pan' : 'zoom';
             try {
-              window.localStorage.setItem('medstats_scroll_mode', next);
+              window.localStorage.setItem('medstats_scroll_mode_v2', next);
             } catch {
               // ignore storage errors in restricted contexts
             }
             showToast(
-              next === 'pan'
-                ? '已切为「触控/滚轮:平移」：双指滑动/滚轮平移，双指捏合或 Ctrl+滚轮缩放'
-                : '已切为「滚轮:缩放」：滚轮直接缩放，左键拖拽或按住空格+滚轮平移'
+              next === 'zoom'
+                ? '已切为「滚轮:缩放」：鼠标滚轮直接缩放、左键按住拖拽平移、触控板双指高灵敏捏合缩放'
+                : '已切为「触控/滚轮:平移」：触控板双指滑动/滚轮平移、双指高灵敏捏合或 Ctrl+滚轮缩放'
             );
             return next;
           });

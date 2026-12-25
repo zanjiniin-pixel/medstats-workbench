@@ -246,18 +246,18 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
                 type="button"
                 onClick={onToggleScrollMode}
                 title={
-                  scrollMode === 'pan'
-                    ? '当前触控板友好：双指滑动/滚轮平移，双指捏合或 Ctrl+滚轮缩放；点击可切换为滚轮直接缩放'
-                    : '当前鼠标直觉：滚轮直接缩放，左键拖拽或按住空格+滚轮平移；点击可切换回触控板平移模式'
+                  scrollMode === 'zoom'
+                    ? '当前鼠标直觉：滚轮直接缩放，左键按住拖拽平移（卡片上也可直接拖），触控板双指高灵敏捏合缩放；点击可切换为双指滑动平移'
+                    : '当前触控平移：双指滑动/滚轮平移，双指高灵敏捏合或 Ctrl+滚轮缩放；点击可切回滚轮直接缩放'
                 }
                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold transition-colors ${
-                  scrollMode === 'pan'
+                  scrollMode === 'zoom'
                     ? 'bg-teal-50 text-teal-800 border-teal-300'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 <MousePointer2 className="w-3 h-3" />{' '}
-                {scrollMode === 'pan' ? '触控/滚轮:平移' : '滚轮:缩放'}
+                {scrollMode === 'zoom' ? '滚轮:缩放' : '触控/滚轮:平移'}
               </button>
             </>
           )}

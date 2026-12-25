@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -477,6 +477,9 @@ interface InnerCanvasProps {
   onNodeClick: (nodeId: string) => void;
 }
 
+const MIN_ZOOM = 0.22;
+const MAX_ZOOM = 2.2;
+
 const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   nodes,
   edges,
@@ -488,6 +491,10 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   onNodeClick,
 }) => {
   const { fitView, setCenter, getNode, zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const spacePressedRef = useRef<boolean>(false);
+  const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressNodeClickRef = useRef<boolean>(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -511,6 +518,94 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
     }, 80);
     return () => window.clearTimeout(timer);
   }, [focusNodeId, focusNonce, getNode, setCenter]);
+
+  // Track Space key for temporary pan-on-scroll when in zoom mode
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spacePressedRef.current = true;
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spacePressedRef.current = false;
+    };
+    const onBlur = () => {
+      spacePressedRef.current = false;
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  // Capture-phase high-sensitivity cursor-anchored zoom for:
+  // 1) Windows/macOS trackpad pinch (ctrlKey=true, fixes @xyflow/system's 10x slower Windows factor=1)
+  // 2) Crisp mouse wheel zoom when scrollMode === 'zoom'
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+
+    const onWheelCapture = (event: WheelEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.nowheel, .react-flow__controls, .react-flow__minimap')) {
+        if (event.ctrlKey) event.preventDefault();
+        return;
+      }
+
+      const isPinchOrCtrlWheel = event.ctrlKey;
+      const shouldZoomHere =
+        isPinchOrCtrlWheel || (scrollMode === 'zoom' && !spacePressedRef.current);
+
+      if (!shouldZoomHere) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const rawDy =
+        event.deltaMode === 1
+          ? event.deltaY * 20
+          : event.deltaMode === 2
+            ? event.deltaY * 300
+            : event.deltaY;
+      if (rawDy === 0) return;
+
+      let expDelta: number;
+      if (isPinchOrCtrlWheel) {
+        // Trackpad pinch emits small |rawDy| (1..45): apply 8x boosted sensitivity for crisp Windows/Mac pinch!
+        // Ctrl+mouse wheel emits large notches (~100..120): keep smooth clamped notch speed.
+        expDelta =
+          Math.abs(rawDy) <= 45
+            ? -rawDy * 0.016
+            : Math.sign(-rawDy) * Math.min(0.26, Math.abs(rawDy) * 0.0022);
+      } else {
+        // Bare mouse wheel or smooth scroll in zoom mode
+        expDelta =
+          Math.abs(rawDy) >= 50
+            ? Math.sign(-rawDy) * Math.min(0.24, Math.abs(rawDy) * 0.0019)
+            : -rawDy * 0.0075;
+      }
+
+      const scaleFactor = Math.exp(expDelta);
+      const vp = getViewport();
+      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, vp.zoom * scaleFactor));
+      if (Math.abs(nextZoom - vp.zoom) < 1e-6) return;
+
+      const rect = el.getBoundingClientRect();
+      const sx = event.clientX - rect.left;
+      const sy = event.clientY - rect.top;
+      const ratio = nextZoom / vp.zoom;
+      const nextX = sx - (sx - vp.x) * ratio;
+      const nextY = sy - (sy - vp.y) * ratio;
+      setViewport({ x: nextX, y: nextY, zoom: nextZoom }, { duration: 0 });
+    };
+
+    el.addEventListener('wheel', onWheelCapture, { passive: false, capture: true });
+    return () => {
+      el.removeEventListener('wheel', onWheelCapture, { capture: true });
+    };
+  }, [scrollMode, getViewport, setViewport]);
 
   // Smooth keyboard navigation on the canvas: +/- zoom, Arrow keys pan
   useEffect(() => {
@@ -547,29 +642,60 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   const isPanScroll = scrollMode === 'pan';
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={NODE_TYPES}
-      onNodeClick={(_event, node) => onNodeClick(node.id)}
-      nodesDraggable={false}
-      nodesConnectable={false}
-      elementsSelectable={false}
-      minZoom={0.22}
-      maxZoom={1.75}
-      panOnDrag={true}
-      panOnScroll={isPanScroll}
-      panOnScrollMode={PanOnScrollMode.Free}
-      panOnScrollSpeed={0.95}
-      zoomOnScroll={!isPanScroll}
-      zoomOnPinch={true}
-      zoomOnDoubleClick={false}
-      paneClickDistance={6}
-      panActivationKeyCode="Space"
-      proOptions={{ hideAttribution: true }}
-      fitView
-      fitViewOptions={{ padding: 0.14, maxZoom: 1.02 }}
+    <div
+      ref={wrapperRef}
+      className="w-full h-full"
+      onPointerDownCapture={(e) => {
+        if (e.button === 0) {
+          pointerDownRef.current = { x: e.clientX, y: e.clientY };
+          suppressNodeClickRef.current = false;
+        }
+      }}
+      onPointerMoveCapture={(e) => {
+        if (!pointerDownRef.current) return;
+        const dx = e.clientX - pointerDownRef.current.x;
+        const dy = e.clientY - pointerDownRef.current.y;
+        if (dx * dx + dy * dy > 36) {
+          suppressNodeClickRef.current = true;
+        }
+      }}
+      onPointerUpCapture={() => {
+        pointerDownRef.current = null;
+      }}
+      onPointerCancelCapture={() => {
+        pointerDownRef.current = null;
+        suppressNodeClickRef.current = false;
+      }}
     >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={NODE_TYPES}
+        onNodeClick={(_event, node) => {
+          if (suppressNodeClickRef.current) {
+            suppressNodeClickRef.current = false;
+            return;
+          }
+          onNodeClick(node.id);
+        }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        minZoom={MIN_ZOOM}
+        maxZoom={MAX_ZOOM}
+        panOnDrag={true}
+        panOnScroll={isPanScroll}
+        panOnScrollMode={PanOnScrollMode.Free}
+        panOnScrollSpeed={0.95}
+        zoomOnScroll={!isPanScroll}
+        zoomOnPinch={true}
+        zoomOnDoubleClick={false}
+        paneClickDistance={6}
+        panActivationKeyCode="Space"
+        proOptions={{ hideAttribution: true }}
+        fitView
+        fitViewOptions={{ padding: 0.14, maxZoom: 1.02 }}
+      >
       <Background
         variant={BackgroundVariant.Dots}
         gap={24}
@@ -607,7 +733,8 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
         }}
       />
       <Controls showInteractive={false} position="bottom-right" />
-    </ReactFlow>
+      </ReactFlow>
+    </div>
   );
 };
 
