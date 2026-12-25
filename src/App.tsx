@@ -175,7 +175,6 @@ export default function App() {
         }
         if (drawerTarget) {
           setDrawerTarget(null);
-          setFitTrigger((t) => t + 1);
           return;
         }
         if (htSelectedId || ciSelectedId || searchHitNodeId) {
@@ -617,10 +616,7 @@ export default function App() {
   const handleOpenAux = useCallback((topicId: string, parentNode?: TreeNodeSpec) => {
     const topic = AUX_TOPICS[topicId];
     if (!topic) return;
-    setDrawerTarget((prev) => {
-      if (!prev) setFitTrigger((t) => t + 1);
-      return { kind: 'aux', topic, parentNode };
-    });
+    setDrawerTarget({ kind: 'aux', topic, parentNode });
   }, []);
 
   const handleCanvasNodeClick = useCallback(
@@ -643,10 +639,7 @@ export default function App() {
           showToast(`已高亮参数估计路径：${spec.title} → 下方汇流卡已同步 SE 与注意事项`);
         }
       }
-      setDrawerTarget((prev) => {
-        if (!prev) setFitTrigger((t) => t + 1);
-        return { kind: 'node', node: spec };
-      });
+      setDrawerTarget({ kind: 'node', node: spec });
     },
     [activeQuiz.targetView, activeView, curNodeMap, handleQuizNodeClick, isHtView, quizMode, showToast]
   );
@@ -662,10 +655,7 @@ export default function App() {
       onOpenDetail: (nodeId) => {
         const spec = curNodeMap[nodeId];
         if (spec) {
-          setDrawerTarget((prev) => {
-            if (!prev) setFitTrigger((t) => t + 1);
-            return { kind: 'node', node: spec };
-          });
+          setDrawerTarget({ kind: 'node', node: spec });
         }
       },
       onOpenValidatorPreset: handleOpenValidatorPreset,
@@ -925,7 +915,6 @@ export default function App() {
           maskMode={maskMode}
           onClose={() => {
             setDrawerTarget(null);
-            setFitTrigger((t) => t + 1);
           }}
           onSelectAux={(tid, parentNode) => handleOpenAux(tid, parentNode)}
           onBackToNode={(node) => setDrawerTarget({ kind: 'node', node })}
