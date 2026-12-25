@@ -48,7 +48,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
         },
         {
           label: '总体均数 95% 置信区间（小样本 / 大样本）',
-          tex: String.raw`\bar{X} \pm t_{0.025,\nu} \cdot \frac{S}{\sqrt{n}} \quad \text{或} \quad \bar{X} \pm 1.96 \cdot \frac{S}{\sqrt{n}}`,
+          tex: String.raw`\bar{X} \pm t_{0.05/2,\,\nu} S_{\bar{X}} \quad \text{或} \quad \bar{X} \pm 1.96\, S_{\bar{X}} \quad \Big(S_{\bar{X}} = \frac{S}{\sqrt{n}}\Big)`,
           note: '反映估计精密度，n 增大按 1/√n 收窄。',
         },
       ],
@@ -71,7 +71,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     anchorNodeId: 'ci_notes',
     detail: {
       principle:
-        '置信区间由准确度 (1−α) 与精密度（区间长度 CU−CL）共同评价。置信区间是随机的（随抽样变化），而总体真值 μ 是固定常数，一旦算出具体区间，它要么包含 μ、要么不包含，95% 置信度刻画的是长期重复抽样方法的正确率。',
+        '置信区间由准确度 (1−α) 与精密度（区间长度 C_U − C_L）共同评价。置信区间是随机的（随抽样变化），而总体真值 μ 是固定常数，一旦算出具体区间，它要么包含 μ、要么不包含，95% 置信度刻画的是长期重复抽样方法的正确率。',
       caliber:
         '严格对齐 2022 官方教学大纲（.doc）第五章【掌握】「置信区间的注意事项」（含 PPT 3.7–3.9；注：PPT 第4页简表标为了解，以官方 .doc【掌握】为准），思政点“尺有所短，寸有所长”，简答/选择超高频！',
       workedExample: {
@@ -95,8 +95,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       formulas: [
         {
           label: '双侧置信区间宽度公式（揭示 3 大影响因素）',
-          tex: String.raw`W = CU - CL = 2 \cdot t_{\alpha/2,\,\nu} \cdot \frac{S}{\sqrt{n}}`,
-          note: '增大 n（√n 分母变大）或限定亚群降低 S，可在保持 1−α 不变下缩小宽度 W。',
+          tex: String.raw`C_U - C_L = 2\, t_{\alpha/2,\,\nu} S_{\bar{X}} = 2\, t_{\alpha/2,\,\nu}\frac{S}{\sqrt{n}}`,
+          note: '增大 n（√n 分母变大）或限定亚群降低 S，可在保持 1−α 不变下缩小宽度 C_U − C_L。',
         },
       ],
     },
@@ -348,9 +348,9 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
           note: 'k 为比较组数；α=0.05 时 k=3 → 14.26%，k=4 → 26.49%。',
         },
         {
-          label: 'Bonferroni 校正检验水准（R×C 两两比较）',
-          tex: String.raw`\alpha' = \frac{\alpha}{k(k-1)/2}`,
-          note: '3 组两两比较 α=0.05 → α\' = 0.05/3 = 0.0167。',
+          label: 'R×C 两两比较调整检验水准（PPT 精确式 / 教材近似式）',
+          tex: String.raw`\alpha' = 1 - \sqrt[m]{1-\alpha} \;\approx\; \frac{\alpha}{C_k^2},\quad m = C_k^2 = \frac{k(k-1)}{2}`,
+          note: '3 组两两比较 α=0.05：PPT 精确式 α\' = 0.017，教材式(9-10) 近似 α\' = 0.05/3 = 0.0167。',
         },
       ],
     },
@@ -598,7 +598,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       formulas: [
         {
           label: '检验效能（把握度）与提升路径',
-          tex: String.raw`\text{Power} = 1 - \beta \quad (\uparrow n,\; \uparrow \alpha,\; \downarrow \sigma,\; \uparrow \Delta,\; \text{同向单侧})`,
+          tex: String.raw`1 - \beta \quad (\uparrow n,\; \uparrow \alpha,\; \downarrow \sigma,\; \uparrow \Delta,\; \text{同向单侧})`,
           note: '只有“增大样本量 n”能在不牺牲 α 的前提下同时压低 β！',
         },
       ],
@@ -662,7 +662,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     badgeKind: 'principle',
     summaryPoints: [
       '双侧等价：双侧 (1−α) CI 不含 μ₀ (或 0) ⇔ 同 α 双侧检验拒绝 H₀。',
-      '单侧等价：单侧下限 CL > μ₀ ⇔ 右侧单侧检验拒绝 H₀。',
+      '单侧等价：单侧下限 C_L > μ₀ ⇔ 右侧单侧检验拒绝 H₀。',
       'CI 优势：除判有无差别外，额外给出效应大小与估计精密度。',
     ],
     anchorView: 'equivalence',
@@ -691,9 +691,9 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       trap: '两独立样本各自 95% CI 略有重叠不绝对等于 P>0.05，严格等价必须看“差值 (μ₁−μ₂) 的 95% CI 是否含 0”。',
       formulas: [
         {
-          label: '双侧检验与 CI 的代数等价式',
-          tex: String.raw`\frac{|\hat{\theta} - \theta_0|}{SE} \ge \text{界值} \;\Longleftrightarrow\; \theta_0 \notin (\hat{\theta} - \text{界值}\cdot SE,\; \hat{\theta} + \text{界值}\cdot SE)`,
-          note: '单样本 θ₀=μ₀；配对与两独立差值 θ₀=0。',
+          label: '双侧 t 检验与总体均数 CI 的代数等价式',
+          tex: String.raw`\left|\frac{\bar{X} - \mu_0}{S_{\bar{X}}}\right| \ge t_{\alpha/2,\,\nu} \;\Longleftrightarrow\; \mu_0 \notin \left(\bar{X} - t_{\alpha/2,\,\nu} S_{\bar{X}},\; \bar{X} + t_{\alpha/2,\,\nu} S_{\bar{X}}\right)`,
+          note: '配对差值将 (X̄, μ₀, S_X̄) 换为 (d̄, 0, S_d̄)；两独立差值换为 (X̄₁−X̄₂, 0, S_(X̄₁−X̄₂))。',
         },
       ],
     },

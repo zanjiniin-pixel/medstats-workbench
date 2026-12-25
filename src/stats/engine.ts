@@ -229,7 +229,7 @@ export function runStatEngine(input: EngineInput): EngineResult {
       `   p = ${x}/${nR} = ${p.toFixed(4)} (${(p * 100).toFixed(2)}%)\n` +
       `   S_p = √[p(1−p)/n] = ${sp.toFixed(4)}\n` +
       `   Z_(α/2) = ${zCrit.toFixed(2)}\n` +
-      `   CL = ${clR.toFixed(4)}，CU = ${cuR.toFixed(4)}\n` +
+      `   C_L = ${clR.toFixed(4)}，C_U = ${cuR.toFixed(4)}\n` +
       `3. 结论：该总体率的 ${pctR} 置信区间为 (${(clR * 100).toFixed(2)}%, ${(cuR * 100).toFixed(2)}%)。`;
 
     return {

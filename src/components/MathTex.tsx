@@ -58,7 +58,7 @@ interface MaskChipProps {
  * - True typographic <sup> for ASCII exponents like 0.95^m
  */
 const PROSE_MATH_RE =
-  /([Xd]\u0304)|((?:χ²|t'|[tSZσμπαTPX])_\([^)]+\))|((?:χ²|t'|[tSZσμπαTPX])_(?:[Xd]\u0304[₁₂]?|α\/2,ν|α\/2|0\.05\/2|0\.01\/2|0\.05|0\.01|2\.5|97\.5|min|crit|单侧|双侧|有效|无效|总|大|小|c|d|p|o|e|F|A|B|C|α|β))|(\^m\b)/g;
+  /([Xd]\u0304)|((?:χ²|t'|[tSZσμπαTPXCAn])_\([^)]+\))|((?:χ²|t'|[tSZσμπαTPXCAnd])_(?:[Xd]\u0304[₁₂]?|α\/2,ν|α\/2|0\.05\/2|0\.01\/2|0\.05|0\.01|2\.5|97\.5|min|crit|单侧|双侧|有效|无效|总|大|小|RC|ij|L|U|R|C|c|d|p|o|e|F|A|B|i|α|β)(?![A-Za-z0-9_]))|(\^m\b)/g;
 
 export function formatRichMathNodes(text: string, keyPrefix = ''): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];

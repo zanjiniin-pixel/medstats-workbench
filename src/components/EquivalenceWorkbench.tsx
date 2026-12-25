@@ -83,7 +83,7 @@ export const EquivalenceWorkbench: React.FC<EquivalenceWorkbenchProps> = ({
                   纯代数恒等式（同分布、同检验水准 α）
                 </div>
                 <MathTex
-                  tex={String.raw`\frac{|\hat{\theta} - \theta_0|}{SE} \ge \text{界值} \;\Longleftrightarrow\; \theta_0 \notin (\hat{\theta} - \text{界值}\cdot SE,\; \hat{\theta} + \text{界值}\cdot SE)`}
+                  tex={String.raw`\left|\frac{\bar{X} - \mu_0}{S_{\bar{X}}}\right| \ge t_{\alpha/2,\,\nu} \;\Longleftrightarrow\; \mu_0 \notin \left(\bar{X} - t_{\alpha/2,\,\nu} S_{\bar{X}},\; \bar{X} + t_{\alpha/2,\,\nu} S_{\bar{X}}\right)`}
                   display
                   masked={maskMode}
                 />

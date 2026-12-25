@@ -646,6 +646,9 @@ export default function App() {
   const canvasCallbacks = useMemo<CanvasCallbacks>(
     () => ({
       onNodeClick: handleCanvasNodeClick,
+      onPaneClick: () => {
+        setDrawerTarget(null);
+      },
       onToggleExpand: handleToggleExpand,
       onOpenAux: (topicId) => {
         const parentNode = curSelectedId ? curNodeMap[curSelectedId] : undefined;

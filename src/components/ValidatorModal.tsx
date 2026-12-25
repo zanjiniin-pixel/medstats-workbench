@@ -1768,7 +1768,8 @@ export const ValidatorModal: React.FC<ValidatorModalProps> = ({
                   ) : (
                     <span className="text-rose-800 font-bold">
                       方差不齐！改用 t&apos; 检验｜手算 Cochran &amp; Cox{' '}
-                      <RichMathText text="t'_α" /> = {result.indTInfo.tCoxCrit.toFixed(3)} ｜ SPSS
+                      <RichMathText text={vals.tail === 'two' ? "t'_(α/2)" : "t'_α"} /> ={' '}
+                      {result.indTInfo.tCoxCrit.toFixed(3)} ｜ SPSS
                       Satterthwaite ν&apos; = {result.indTInfo.dfUn.toFixed(2)}
                     </span>
                   )}

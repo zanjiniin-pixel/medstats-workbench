@@ -33,6 +33,7 @@ export type CanvasScrollMode = 'pan' | 'zoom';
 
 export interface CanvasCallbacks {
   onNodeClick: (nodeId: string) => void;
+  onPaneClick: () => void;
   onToggleExpand: (nodeId: string) => void;
   onOpenAux: (topicId: string) => void;
   onOpenDetail: (nodeId: string) => void;
@@ -476,6 +477,7 @@ interface InnerCanvasProps {
   keyboardActive: boolean;
   drawerOpen: boolean;
   onNodeClick: (nodeId: string) => void;
+  onPaneClick: () => void;
 }
 
 const MIN_ZOOM = 0.22;
@@ -491,6 +493,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   keyboardActive,
   drawerOpen,
   onNodeClick,
+  onPaneClick,
 }) => {
   const { fitView, setCenter, getNode, zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -690,6 +693,13 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
           }
           onNodeClick(node.id);
         }}
+        onPaneClick={() => {
+          if (suppressNodeClickRef.current) {
+            suppressNodeClickRef.current = false;
+            return;
+          }
+          onPaneClick();
+        }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
@@ -795,6 +805,7 @@ export const DecisionCanvas: React.FC<DecisionCanvasProps> = ({
             keyboardActive={keyboardActive}
             drawerOpen={drawerOpen}
             onNodeClick={callbacks.onNodeClick}
+            onPaneClick={callbacks.onPaneClick}
           />
         </ReactFlowProvider>
       </div>
