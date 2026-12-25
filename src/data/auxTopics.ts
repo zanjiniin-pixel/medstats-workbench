@@ -73,7 +73,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         '置信区间由准确度 (1−α) 与精密度（区间长度 CU−CL）共同评价。置信区间是随机的（随抽样变化），而总体真值 μ 是固定常数，一旦算出具体区间，它要么包含 μ、要么不包含，95% 置信度刻画的是长期重复抽样方法的正确率。',
       caliber:
-        '严格对齐 2022 考纲第五章【掌握】「置信区间的注意事项」及王梦瑶老师《04参数估计》PPT 3.7–3.9（P44–48），思政点“尺有所短，寸有所长”，简答/选择超高频！',
+        '严格对齐 2022 官方教学大纲（.doc）第五章【掌握】「置信区间的注意事项」（含 PPT 3.7–3.9；注：PPT 第4页简表标为了解，以官方 .doc【掌握】为准），思政点“尺有所短，寸有所长”，简答/选择超高频！',
       workedExample: {
         badge: 'PPT 3.7–3.8 核心辨析',
         title: '95% 变 99% 与 n 扩大 4 倍分别怎样影响置信区间？',
@@ -225,7 +225,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         '小样本下用 S 替代未知 σ 引入额外不确定性，t 分布主动放宽界值门槛，避免拿 1.96 造成小样本假阳性暴增。',
       caliber:
-        '严格对齐 2022 考纲第五章【熟悉】（t 分布图形、特征和曲线下面积分布规律）及王梦瑶 PPT 2.1～2.3（含例题 3）。',
+        '严格对齐 2022 官方教学大纲（.doc）第五章【熟悉】（t 分布图形、特征和曲线下面积分布规律）及王梦瑶 PPT 2.1～2.3（含例题 3；注：PPT 第4页将“t分布的特点”标为掌握，此处以官方 .doc【熟悉】为准）。',
       workedExample: {
         badge: 'PPT 例题 3（P33）原题详解',
         title: '抽 25 例 7 岁男童判断是否来自小概率区间',
@@ -322,7 +322,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         '做一次检验有 95% 不犯假阳性，连做 m 次全不犯错的概率骤降为 0.95^m，至少犯一次错的 α_总 急剧膨胀！另外，两组年龄/性别/病情构成悬殊时，粗率混杂着构成偏倚，绝不可直接塞进第 8 章 χ² 检验。',
       caliber:
-        '串联第 4 章（率标准化、构成比 vs 率）、第 6 章（≥3 组定量 → ANOVA 考纲外衔接）与第 8 章（R×C 拒绝 H₀ 后两两比较、CMH 分层卡方【了解】）。',
+        '严格对齐 2022 官方教学大纲：串联第四章【熟悉】相对数应用的注意事项（构成比与率、可比性；注：网络自主学习指南将其列为掌握，且率标准化仅见于该任务单）、第六章拓展（≥3 组定量 → ANOVA 考纲外衔接）与第八章【熟悉】R×C 注意事项（两两比较；CMH 分层卡方为考纲外衔接）。',
       workedExample: {
         badge: '双题高频联考',
         title: '3 组降压药收缩压比较 & 两县粗死亡率比较',
@@ -422,7 +422,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         '用 H₀ 下的理论频数 T=(行合计×列合计)/n 对照实测频数 A；因 (A−T)² 恒正，偏离全堆在右尾，故 χ² 查表永远只看单侧右尾。大样本独立四格表（未校正）精确等价于两样本率 Z 检验，且 χ² = Z²！',
       caliber:
-        '对齐 2022 考纲：χ² 分布形状特征与基本公式为【熟悉】，三大适用条件判定为【掌握】必考！章节映射：大纲/李晓松第 4 版第 8 章 ⇄ 第 8 版电子参考教材第 9 章。',
+        '严格对齐 2022 官方教学大纲（.doc）第八章：【熟悉】χ² 检验的基本思想（χ² 分布图形和特征；注：王梦瑶《卡方检验》PPT 第3页标为掌握）；【掌握】四格表资料（基本/专用/校正公式）与配对设计两样本率 χ² 检验；【了解】四格表的 Fisher 确切概率法。版本映射：大纲/李晓松第 4 版第 8 章 ⇄ 第 8 版电子参考教材第 9 章。',
       workedExample: {
         badge: '暗门② · 常数秒记',
         title: '为什么永远不会把 3.84 和 6.63 背混？',
@@ -473,7 +473,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         '把第 8 章选择题失分率最高的三颗“伪命题地雷”一次性排清：① R×C 表研究目的决定 H₀ 写法；② Pearson χ² = Σ(A−T)²/T 交换任意两列结果完全不变，根本识别不了“无效 < 好转 < 显效 < 治愈”的等级高低；③ McNemar 抛弃了 a 和 d，无法衡量两法吻合程度。',
       caliber:
-        '注：列联系数 C、非参数秩和检验、线性趋势检验（Linear-by-Linear）/Spearman 相关、Kappa 一致性检验均明确标注为“考纲外衔接”或考纲【了解】拓展，重在理解场景辨析！',
+        '严格对齐 2022 官方教学大纲（.doc）第八章：【熟悉】R×C 列联表资料的 χ² 检验及其注意事项（注：王梦瑶《卡方检验》PPT 第3页将注意事项标为了解）。注：列联系数 C、非参数秩和检验、线性趋势检验（Linear-by-Linear）/Spearman 相关、Kappa 一致性检验均属于【2022 考纲外衔接拓展】，重在理解场景辨析防误用！',
       workedExample: {
         badge: '终极概念排雷题',
         title: 'b = 15, c = 15 的配对四格表真能说明“完全一致”？',
@@ -525,7 +525,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       principle:
         '期末卷面直接截 SPSS 英文输出表让你判方法、报统计量、写结论——核心不是背英文，而是按顺序锁定“前提栏 → 对应行 → 双侧 Sig. 列”。',
       caliber:
-        '【四大菜单路径】① Explore：Analyze→Descriptive Statistics→Explore；② 三种 T：Analyze→Compare Means→One/Independent/Paired-Samples T Test；③ 卡方：Analyze→Descriptive Statistics→Crosstabs（勾 Chi-square, Cells 勾 Expected）。',
+        '【实验课核心考核（对应 2022 大纲第 5/6/8 章实验课内容）】① Explore：Analyze→Descriptive Statistics→Explore；② 三种 T：Analyze→Compare Means→One/Independent/Paired-Samples T Test；③ 卡方：Analyze→Descriptive Statistics→Crosstabs（勾 Chi-square, Cells 勾 Expected；Fisher 勾 Exact）。',
       workedExample: {
         badge: '期末 10 分高频原样题',
         title: 'Independent Samples T Test 两行读表陷阱',

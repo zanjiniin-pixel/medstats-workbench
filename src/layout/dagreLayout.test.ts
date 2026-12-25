@@ -31,6 +31,7 @@ describe('Vertical diamond DAG layout & 2022 syllabus invariants', () => {
   it('strictly aligns all key node and aux syllabus levels with the official 2022 .doc syllabus', () => {
     // Chapter 5: Parameter Estimation & Hypothesis Testing
     expect(CI_NODE_MAP.ci_sampling.level).toBe('familiar'); // 熟悉：样本均数的抽样分布与标准误
+    expect(CI_NODE_MAP.ci_point.level).toBe('know'); // 了解：大纲未列掌握/熟悉，仅作PPT概念引出
     expect(CI_NODE_MAP.ci_mean_sigma.level).toBe('master'); // 掌握：总体均数的区间估计
     expect(CI_NODE_MAP.ci_mean_t.level).toBe('master'); // 掌握：总体均数的区间估计 (t分布法)
     expect(CI_NODE_MAP.ci_mean_z.level).toBe('master'); // 掌握：总体均数的区间估计 (正态近似法)
