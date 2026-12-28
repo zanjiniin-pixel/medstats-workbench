@@ -277,6 +277,14 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             {maskMode ? '退出遮罩' : '公式遮罩'}
           </button>
 
+          <button
+            type="button"
+            onClick={onOpenHelp}
+            className="sm:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2 py-1 font-bold text-slate-700"
+          >
+            <HelpCircle className="w-3.5 h-3.5" /> 操作指南
+          </button>
+
           {hasActiveHighlight && !quizMode && (
             <button
               type="button"

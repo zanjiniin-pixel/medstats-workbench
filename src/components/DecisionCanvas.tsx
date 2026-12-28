@@ -745,6 +745,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
       />
       <MiniMap
         position="bottom-left"
+        className="hidden md:block"
         pannable
         zoomable
         maskColor="rgba(15, 35, 60, 0.08)"
