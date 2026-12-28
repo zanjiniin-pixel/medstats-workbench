@@ -90,7 +90,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
         </div>
 
         {/* Attached Aux Switcher Tabs (decoupled knowledge access) */}
-        {parentNode && (attachedBadges.length > 0 || hasPowerBadge) && (
+        {parentNode && (attachedBadges.length > 0 || hasPowerBadge || hasCiSimBadge) && (
           <div className="px-5 py-2 border-b border-slate-200 bg-white flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
@@ -105,6 +105,8 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             </button>
             {attachedBadges.map((b) => {
               const active = !isNode && target.topic.id === b.topicId;
+              const topicLvl = AUX_TOPICS[b.topicId]?.level;
+              const lvlSuffix = topicLvl ? LEVEL_META[topicLvl].text : '';
               return (
                 <button
                   key={b.topicId}
@@ -117,6 +119,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   }`}
                 >
                   {b.label}
+                  {lvlSuffix ? <span className="ml-0.5 opacity-80">{lvlSuffix}</span> : null}
                 </button>
               );
             })}

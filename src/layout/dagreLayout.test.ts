@@ -61,12 +61,33 @@ describe('Vertical diamond DAG layout & 2022 syllabus invariants', () => {
     // Decoupled Aux Topics
     expect(AUX_TOPICS.aux_ci_notes.level).toBe('master');
     expect(AUX_TOPICS.aux_ref_vs_ci.level).toBe('master');
+    expect(AUX_TOPICS.aux_spss_tables.level).toBe('master');
+    expect(AUX_TOPICS.aux_ladder.level).toBe('familiar');
     expect(AUX_TOPICS.aux_se_clt.level).toBe('familiar');
     expect(AUX_TOPICS.aux_t_dist.level).toBe('familiar');
+    expect(AUX_TOPICS.aux_design_skew.level).toBe('familiar');
+    expect(AUX_TOPICS.aux_alpha_confound.level).toBe('familiar');
+    expect(AUX_TOPICS.aux_chi2_z2.level).toBe('familiar');
+    expect(AUX_TOPICS.aux_ch8_traps.level).toBe('familiar');
     expect(AUX_TOPICS.aux_errors_power.level).toBe('familiar');
     expect(AUX_TOPICS.aux_one_two_tail.level).toBe('know');
     expect(AUX_TOPICS.aux_8_redlines.level).toBe('know');
     expect(AUX_TOPICS.aux_equiv.level).toBe('know');
+
+    // Every single node and aux topic MUST declare a valid 2022 syllabus level,
+    // and every auxBadge topicId must resolve cleanly
+    const validLevels = new Set(['master', 'familiar', 'know']);
+    for (const n of [...HYPOTHESIS_NODES, ...CI_NODES]) {
+      expect(validLevels.has(n.level), `Missing/invalid syllabus level on node ${n.id}`).toBe(true);
+      for (const b of n.auxBadges ?? []) {
+        if (!b.topicId.startsWith('__')) {
+          expect(AUX_TOPICS[b.topicId], `Dangling auxBadge ${b.topicId} on ${n.id}`).toBeDefined();
+        }
+      }
+    }
+    for (const [id, topic] of Object.entries(AUX_TOPICS)) {
+      expect(validLevels.has(topic.level), `Missing/invalid syllabus level on aux ${id}`).toBe(true);
+    }
   });
 
   it('guarantees zero dead-end nodes in default and fully expanded states (View 1 & View 2)', () => {

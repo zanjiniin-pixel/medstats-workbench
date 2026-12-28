@@ -25,6 +25,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import type { AuxBadge, SyllabusLevel } from '../data/types';
+import { AUX_TOPICS } from '../data/auxTopics';
 import type { DagNodeData } from '../layout/dagreLayout';
 import type { PresetKey } from '../stats/presets';
 import { MathTex, MaskChip, RichMathText } from './MathTex';
@@ -124,6 +125,24 @@ function renderBadgeIcon(kind: AuxBadge['kind']) {
   }
 }
 
+const BADGE_LEVEL_PILL: Record<SyllabusLevel, { text: string; cls: string }> = {
+  master: { text: '掌握', cls: 'bg-rose-600/12 text-rose-700 border-rose-300/80' },
+  familiar: { text: '熟悉', cls: 'bg-blue-600/12 text-blue-700 border-blue-300/80' },
+  know: { text: '了解', cls: 'bg-slate-600/10 text-slate-600 border-slate-300/80' },
+};
+
+function renderAuxBadgeLevelPill(topicId: string) {
+  const topic = AUX_TOPICS[topicId];
+  if (!topic) return null;
+  const meta = BADGE_LEVEL_PILL[topic.level];
+  return (
+    <span
+      className={`rounded border px-1 py-0 text-[9px] font-extrabold leading-tight ${meta.cls}`}
+    >
+      {meta.text}
+    </span>
+  );
+}
 const BADGE_STYLE: Record<AuxBadge['kind'], string> = {
   trap: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100',
   spss: 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100',
@@ -283,6 +302,7 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
                 >
                   {renderBadgeIcon(b.kind)}
                   <span>{b.label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '')}</span>
+                  {renderAuxBadgeLevelPill(b.topicId)}
                 </button>
               ))}
           </div>
@@ -437,6 +457,7 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
               >
                 {renderBadgeIcon(b.kind)}
                 <span>{b.label.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '')}</span>
+                {renderAuxBadgeLevelPill(b.topicId)}
               </button>
             ))}
           </div>
@@ -762,6 +783,19 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
         }
       />
       </ReactFlow>
+      {/* Compact 2022 Syllabus Level Legend */}
+      <div className="pointer-events-none absolute left-3 top-2.5 z-10 hidden sm:flex items-center gap-1.5 rounded-full bg-white/92 backdrop-blur-xs border border-slate-200 px-2.5 py-1 text-[10.5px] font-bold text-slate-600 shadow-xs">
+        <span className="text-slate-500">2022大纲：</span>
+        <span className="rounded border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] text-rose-700">
+          掌握
+        </span>
+        <span className="rounded border border-blue-300 bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700">
+          熟悉
+        </span>
+        <span className="rounded border border-dashed border-slate-400 bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+          了解
+        </span>
+      </div>
     </div>
   );
 };

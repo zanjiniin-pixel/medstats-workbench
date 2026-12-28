@@ -8,12 +8,12 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
   aux_ref_vs_ci: {
     id: 'aux_ref_vs_ci',
     level: 'master',
-    tag: '必考简答 · 防串台',
+    tag: '第五章【掌握】· 必考辨析',
     title: '医学参考值范围 vs 总体均数置信区间 (CI)',
     badgeKind: 'trap',
     summaryPoints: [
-      '医学参考值范围：统计描述（个体 X），公式 X̄ ± 1.96S / Px，n 增大趋于稳定、不变窄。',
-      '置信区间 (CI)：统计推断（总体 μ），公式 X̄ ± t·S_X̄，n 增大 SE 缩小、显著变窄。',
+      '医学参考值范围：统计描述（个体波动范围），公式 X̄ ± 1.96S 或百分位数，n 增大趋于稳定、不变窄。',
+      '置信区间 (CI)：统计推断（估计总体参数 μ），公式 X̄ ± t·S_X̄，n 增大标准误减小、区间宽度显著收窄。',
     ],
     anchorView: 'ci',
     anchorNodeId: 'ci_ref_range',
@@ -34,7 +34,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
           },
           {
             head: '② 总体均数 95% CI（用 S_X̄）',
-            body: 'S_X̄ = 4.7/√150 = 0.384；123.8 ± 1.96 × 0.384 = (123.0, 124.6) cm（兜住总体 μ，宽度 1.6 cm）。',
+            body: 'S_X̄ = 4.7/√150 = 0.384；123.8 ± 1.96 × 0.384 = (123.0, 124.6) cm（估计总体均数 μ，宽度 1.6 cm）。',
           },
         ],
         preset: 'boy150',
@@ -65,7 +65,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
       '① 含义（频率学派）：95% 置信度是对“估计方法”而言——重复抽样 100 次平均约 95 次包含总体参数 μ，而非固定区间包含真值的概率为 95%。',
       '② 两要素权衡：准确度（置信度 1−α）与精密度（区间宽度）在 n、S 固定时此消彼长（99% 比 95% 更宽）。',
       '③ 缩小宽度（提精密度）两条途径：限定总体特征/亚群以降低个体变异 σ；适当扩大样本含量 n。',
-      '④ 防串台：置信区间（统计推断，用 SE，n 增大变窄）≠ 医学参考值范围（统计描述，用 S，n 增大趋稳不变窄）。',
+      '④ 区分参考值范围：置信区间（统计推断，用标准误 SE，n 增大变窄）≠ 医学参考值范围（统计描述，用标准差 S，n 增大趋稳不变窄）。',
     ],
     anchorView: 'ci',
     anchorNodeId: 'ci_notes',
@@ -105,19 +105,19 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
   aux_ladder: {
     id: 'aux_ladder',
     level: 'familiar',
-    tag: '第五章【熟悉】· 抽样分布阶梯',
-    title: '第 5 章“三层分布阶梯”（S / SE / Z·t 全打通）',
+    tag: '第五章【熟悉】· 抽样分布层级',
+    title: '第 5 章抽样分布三层逻辑（S / SE / Z·t）',
     badgeKind: 'principle',
     summaryPoints: [
-      '第 1 层：个体值 X ~ N(μ, σ²)，尺子 S → 医学参考值范围。',
-      '第 2 层：均数 X̄ ~ N(μ, σ²/n)，尺子 S_X̄ = S/√n → 总体均数 CI。',
-      '第 3 层：无量纲 Z / t(ν)，脱掉单位 → 查表求 P 值。',
+      '第 1 层：个体变量值 X ~ N(μ, σ²)，离散指标为标准差 S → 制定医学参考值范围。',
+      '第 2 层：样本均数 X̄ ~ N(μ, σ²/n)，抽样误差指标为标准误 S_X̄ = S/√n → 总体均数区间估计。',
+      '第 3 层：标准化变换为无量纲 Z 或 t(ν) 分布 → 查界值表确定 P 值作假设检验。',
     ],
     anchorView: 'ci',
     anchorNodeId: 'ci_hub',
     detail: {
       principle:
-        '做题总把 S 和 S_X̄ 弄混，根源是没分清自己站在哪一层分布上！从个体 → 样本均数 → 无量纲统计量，每一层有专属尺子和出口。',
+        '区分标准差 S 与标准误 S_X̄ 的关键在于明确所处的分布层级：从个体观测值分布 → 样本均数抽样分布 → 标准化无量纲统计量分布，每一层级对应不同的离散指标与统计应用。',
       caliber:
         '将王梦瑶老师《04 参数估计》与《05 假设检验》串成一条阶梯，彻底理解为何 CI 和参考值范围公式长得像却绝不是一回事。',
       workedExample: {
@@ -131,7 +131,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
             body: '刻画单个男性脉搏离散度：S = 8 次/min；参考值范围 = 72 ± 1.96×8 = (56.3, 87.7) 次/min。',
           },
           {
-            head: '第 2 层（抽样分布 · 尺子缩 √25=5 倍）',
+            head: '第 2 层（样本均数抽样分布 · 标准误缩小 √25 = 5 倍）',
             body: '刻画 X̄ 的抽样波动：S_X̄ = 8/√25 = 1.6 次/min；95% CI = 72 ± 2.064×1.6 = (68.7, 75.3) 次/min。',
           },
           {
@@ -212,7 +212,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     id: 'aux_t_dist',
     level: 'familiar',
     tag: '第五章【熟悉】· t 分布特征与查表',
-    title: 't 分布诞生机制、自由度 ν = n − 1 与界值表 4 大规律',
+    title: 't 分布基本概念、自由度 ν = n − 1 与界值表 4 项规律',
     badgeKind: 'principle',
     summaryPoints: [
       '用随机波动的 S 替代常数 σ → 双重波动 → 峰矮尾翘，以 0 对称，唯一参数 ν = n−1。',
@@ -257,19 +257,19 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
   aux_design_skew: {
     id: 'aux_design_skew',
     level: 'familiar',
-    tag: '第6章明文难点 · 救场链',
-    title: '完全随机 vs 配对设计 & 偏态 3 条出路 (S-W / K-S)',
+    tag: '第六章【熟悉】· 应用条件与设计区别',
+    title: '完全随机与配对设计的区别 & t 检验应用条件（含偏态处理）',
     badgeKind: 'design',
     summaryPoints: [
-      '完全随机：ν=n₁+n₂−2（自由度大，靠随机化均衡混杂）；配对设计：ν=n−1（差值 d 抵消本底变异）。',
-      'SPSS 正态检验：n≤50 读 Shapiro-Wilk；n>50 读 K-S + Q-Q 图。',
-      '偏态 3 出路：轻偏大样本→CLT ｜ 明显偏→变量变换（lg X / √X / 1/X）｜ 严偏→秩和检验（考纲外）。',
+      '完全随机设计：ν = n₁+n₂−2（自由度较大，依靠随机分组均衡非处理因素）；配对设计：ν = n−1（通过差值 d 消除个体本底变异）。',
+      '正态性检验（了解）：SPSS 中 n ≤ 50 读 Shapiro-Wilk 检验，n > 50 读 Kolmogorov-Smirnov 检验并结合 Q-Q 图。',
+      '偏态资料 3 条处理路径：轻度偏态且大样本→依中心极限定理稳健 ｜ 明显偏态→变量变换（lg X / √X / 1/X）｜ 严重偏态→非参数秩和检验（考纲外衔接）。',
     ],
     anchorView: 'hypothesis',
     anchorNodeId: 'ht_quant',
     detail: {
       principle:
-        '配对设计用“自由度减半”换取“剔除个体本底变异（S_d 大幅缩小）”；若配对因素与结局无关就成了“瞎配对”，反而降低效能！前提预检验（正态/方差齐性）在教材中常把 α 放宽至 0.10，正是为了防 Ⅱ 型错误 β（漏检不齐/不态）。',
+        '配对设计以自由度减半为代价，消除配对因素引起的个体本底变异（缩小差值标准差 S_d）从而提高检验效能；若配对因素与结局无关联，反而因自由度损失降低效能。教材对前提预检验（正态性/方差齐性）常取较宽的 α = 0.10，目的在于减小Ⅱ型错误 β。',
       caliber:
         '对齐 2022 考纲第六章教学难点“完全随机与配对设计的区别、t 检验应用条件”及【了解】正态性检验。SPSS 路径：Explore → Plots → 勾 Normality plots with tests。',
       workedExample: {
@@ -409,28 +409,28 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
   aux_chi2_z2: {
     id: 'aux_chi2_z2',
     level: 'familiar',
-    tag: '暗门② · χ² = Z²',
-    title: 'χ² 分布右偏态特征 & 隐藏桥梁 χ²(ν=1) = Z²',
+    tag: '第八章【熟悉】· χ² 分布特征',
+    title: 'χ² 分布右偏态特征与 χ²(ν=1) = Z² 对应关系',
     badgeKind: 'principle',
     summaryPoints: [
-      'χ² 分布为右偏态非对称，恒 ≥ 0，永远只查右尾单侧拒绝域！',
-      'ν = 1 时精确满足 χ² = Z²：3.84 = 1.96²（α=0.05），6.63 ≈ 2.58²（α=0.01）。',
+      'χ² 分布为连续型右偏态分布，取值恒 ≥ 0，假设检验永远只查右尾单侧拒绝域。',
+      '自由度 ν = 1 时精确满足 χ² = Z²：3.84 = 1.96²（α=0.05），6.63 ≈ 2.58²（α=0.01）。',
     ],
     anchorView: 'hypothesis',
     anchorNodeId: 'ht_qual',
     detail: {
       principle:
-        '用 H₀ 下的理论频数 T=(行合计×列合计)/n 对照实测频数 A；因 (A−T)² 恒正，偏离全堆在右尾，故 χ² 查表永远只看单侧右尾。大样本独立四格表（未校正）精确等价于两样本率 Z 检验，且 χ² = Z²！',
+        '在 H₀ 成立前提下由边缘合计计算理论频数 T_RC = (n_R · n_C)/n，以实际频数 A 与理论频数 T 的偏离总和构造 χ²；因 (A−T)² ≥ 0，偏离集中在右尾，故仅查单侧右尾。大样本独立四格表未校正 χ² 检验与两样本率 Z 检验等价，且 χ² = Z²。',
       caliber:
         '严格对齐 2022 官方教学大纲（.doc）第八章：【熟悉】χ² 检验的基本思想（χ² 分布图形和特征；注：王梦瑶《卡方检验》PPT 第3页标为掌握）；【掌握】四格表资料（基本/专用/校正公式）与配对设计两样本率 χ² 检验；【了解】四格表的 Fisher 确切概率法。版本映射：大纲/李晓松第 4 版第 8 章 ⇄ 第 8 版电子参考教材第 9 章。',
       workedExample: {
-        badge: '暗门② · 常数秒记',
-        title: '为什么永远不会把 3.84 和 6.63 背混？',
+        badge: 'χ² 与 Z 界值平方对应',
+        title: '为何 ν = 1 时 χ² 界值为 3.84 与 6.63？',
         problem:
           '两样本率 Z 检验算得 Z = 2.15（双侧 α=0.05），如果改用未校正独立四格表 χ² 检验，χ² 值是多少？',
         steps: [
           {
-            head: '直接平方秒杀',
+            head: '按 χ² = Z² 换算',
             body: 'ν = 1 时 χ² 与标准正态 Z 精确满足 χ² = Z² → 2.15² = 4.623。',
           },
           {
@@ -460,7 +460,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     id: 'aux_ch8_traps',
     level: 'familiar',
     tag: '第八章【熟悉】· R×C 注意事项与排雷',
-    title: '第 8 章 3 大概念地雷（R×C 三用途 / 单向有序 / McNemar vs Kappa）',
+    title: '第 8 章概念辨析（R×C 三用途 / 单向有序资料 / McNemar 与 Kappa 区别）',
     badgeKind: 'trap',
     summaryPoints: [
       'R×C 三种 H₀：多率相等 / 构成比相同 / 两变量相互独立（列联系数 C 考纲外衔接）。',
@@ -510,8 +510,8 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
   aux_spss_tables: {
     id: 'aux_spss_tables',
     level: 'master',
-    tag: '期末卷面铁打 10 分',
-    title: 'SPSS 四大核心输出表 · 红框秒杀读表法',
+    tag: '实验课核心考核 · SPSS 读表',
+    title: 'SPSS 四大核心输出表规范读表法',
     badgeKind: 'spss',
     summaryPoints: [
       'Explore (CI)：始终用精确 t 法，直接读 95% CI Lower / Upper。',
@@ -534,7 +534,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
         steps: [
           {
             head: '第一步：红框先盯 Levene Sig.',
-            body: 'Levene Sig. = 0.018 ≤ 0.05 → 判为方差不齐！直接划掉第 1 行（0.042 是诱饵！）。',
+            body: 'Levene Sig. = 0.018 ≤ 0.05 → 判为方差不齐，应放弃第 1 行（0.042 为方差齐假定下的误读干扰项）。',
           },
           {
             head: '第二步：锁定第 2 行读最终值',
@@ -609,7 +609,7 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
     id: 'aux_8_redlines',
     level: 'know',
     tag: '第五章【了解】· 假设检验注意事项',
-    title: '闭卷考场 8 大高频扣分红线',
+    title: '假设检验应用的注意事项（8 项核心规范）',
     badgeKind: 'trap',
     summaryPoints: [
       '① P 值本质：H₀ 下现及更极端结果的概率，绝非“H₀ 为真的概率”。',
@@ -657,33 +657,33 @@ export const AUX_TOPICS: Record<string, AuxTopic> = {
   aux_equiv: {
     id: 'aux_equiv',
     level: 'know',
-    tag: '第五章【了解】· 区间与检验关系',
-    title: '跨翼等价桥：置信区间 (CI) ⇄ 假设检验',
+    tag: '第五章【了解】· 置信区间与假设检验关系',
+    title: '置信区间估计与假设检验的关系',
     badgeKind: 'principle',
     summaryPoints: [
-      '双侧等价：双侧 (1−α) CI 不含 μ₀ (或 0) ⇔ 同 α 双侧检验拒绝 H₀。',
-      '单侧等价：单侧下限 C_L > μ₀ ⇔ 右侧单侧检验拒绝 H₀。',
-      'CI 优势：除判有无差别外，额外给出效应大小与估计精密度。',
+      '双侧等价：双侧 (1−α) 置信区间不含 μ₀（或 0）⇔ 同 α 双侧假设检验拒绝 H₀。',
+      '单侧等价：单侧置信下限 C_L > μ₀ ⇔ 右侧单侧检验拒绝 H₀；单侧上限 C_U < μ₀ ⇔ 左侧单侧检验拒绝 H₀。',
+      '互补优势：置信区间除具备假设检验结论功能外，还提供效应量范围与估计精密度；假设检验则提供确切 P 值与检验效能。',
     ],
     anchorView: 'equivalence',
     anchorNodeId: 'eq_bridge_core',
     detail: {
       principle:
-        '纯代数恒等变形：|X̄ − μ₀|/SE > 界值 ⇔ μ₀ 落在双侧置信区间之外。补齐差值 (μ₁−μ₂) 与 μ_d 的 CI 后，参数估计与假设检验实现 1:1 彻底对称等价！',
+        '在同分布与同检验水准 α 下，|X̄ − μ₀|/S_X̄ ≥ t_(α/2,ν) 与 μ₀ 落在双侧 (1−α) 置信区间之外完全代数等价。教材第 6 章第四节强调：两者互为补充，报告假设检验 P 值时宜同时报告相应置信区间。',
       caliber: '严格对齐 2022 考纲第五章：【了解】置信区间估计和假设检验的关系。',
       workedExample: {
-        badge: '选择题秒杀示范',
-        title: '给出两药降压差值的 95% CI 怎么反推 P 值？',
+        badge: '教材关系应用示范',
+        title: '由两药降压差值的 95% CI 推断假设检验结论',
         problem:
           '临床试验报“新药 − 老药”平均降压差值的 95% CI 为 (−0.8, 6.2) mmHg，未直接打印 P 值。按 α = 0.05 判断 P 与 0.05 的大小关系？',
         steps: [
           {
-            head: 'Step 1：看无效值 0 在不在区间里',
-            body: '无效值 0 满足 −0.8 ≤ 0 ≤ 6.2 → 区间包含 0！',
+            head: 'Step 1：判断无效值 0 是否位于区间内',
+            body: '无效值 0 满足 −0.8 ≤ 0 ≤ 6.2 → 该 95% 置信区间包含 0。',
           },
           {
-            head: 'Step 2：秒推检验结论',
-            body: '等价于双侧 t 检验不拒绝 H₀（P > 0.05），尚不能认为两药降压效果不同。',
+            head: 'Step 2：等价推断假设检验结论',
+            body: '等价于 α = 0.05 双侧 t 检验不拒绝 H₀（P > 0.05），尚不能认为两药降压效果差异有统计学意义。',
           },
         ],
         preset: 'mountain',
