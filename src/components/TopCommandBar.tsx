@@ -48,6 +48,8 @@ interface TopCommandBarProps {
   onCollapseDefault: () => void;
   onFitView: () => void;
   onOpenValidator: () => void;
+  onOpenStatsValidator: () => void;
+  onOpenEpiValidator: () => void;
   onOpenPowerSim: () => void;
   onOpenHelp: () => void;
 }
@@ -62,7 +64,13 @@ const EPI_VIEWS: ReadonlyArray<readonly [AnyWorkbenchView, string]> = [
   ['epi_design', '研究设计 · 菱形树'],
   ['epi_freq', '疾病频率 · 菱形树'],
   ['epi_screen', '筛检评价 · 闭环树'],
-  ['epi_bias', '偏倚 ⇄ 流统对照'],
+  ['epi_bias', '偏倚诊断矩阵'],
+];
+
+const UNIFIED_VIEWS: ReadonlyArray<readonly [AnyWorkbenchView, string]> = [
+  ['uni_tree', '全链路融合树'],
+  ['uni_bridge', '双误差与桥梁'],
+  ['uni_cases', '一条龙实战案例'],
 ];
 
 export const TopCommandBar: React.FC<TopCommandBarProps> = ({
@@ -91,31 +99,42 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
   onCollapseDefault,
   onFitView,
   onOpenValidator,
+  onOpenStatsValidator,
+  onOpenEpiValidator,
   onOpenPowerSim,
   onOpenHelp,
 }) => {
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
 
-  const isTreeCanvas = activeView !== 'equivalence' && activeView !== 'epi_bias';
-  const viewTabs = discipline === 'stats' ? STATS_VIEWS : EPI_VIEWS;
+  const isTreeCanvas =
+    activeView !== 'equivalence' &&
+    activeView !== 'epi_bias' &&
+    activeView !== 'uni_bridge' &&
+    activeView !== 'uni_cases';
+  const viewTabs =
+    discipline === 'stats'
+      ? STATS_VIEWS
+      : discipline === 'epi'
+        ? EPI_VIEWS
+        : UNIFIED_VIEWS;
 
   return (
     <header className="relative z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs shrink-0">
-      {/* Row 1: Discipline Switcher + Perspective Switcher + Core Action Tools */}
-      <div className="px-3 sm:px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
-        {/* Dual-Discipline Brand & Switcher */}
+      {/* Row 1: 3-Tab Discipline Switcher + Perspective Switcher + Core Action Tools */}
+      <div className="px-2.5 sm:px-3.5 py-1.5 flex items-center justify-between gap-1.5 flex-wrap">
+        {/* Three-Tab Discipline Switcher */}
         <div className="flex items-center gap-2 min-w-0">
           <div
             role="tablist"
             aria-label="学科切换"
-            className="inline-flex items-center rounded-xl bg-[#0F233C] p-0.5 text-[11.5px] font-extrabold shrink-0 shadow-xs"
+            className="inline-flex items-center rounded-xl bg-[#0F233C] p-0.5 text-[11px] sm:text-[11.5px] font-extrabold shrink-0 shadow-xs"
           >
             <button
               type="button"
               role="tab"
               aria-selected={discipline === 'stats'}
               onClick={() => onChangeDiscipline('stats')}
-              className={`rounded-lg px-2.5 py-1 transition-all whitespace-nowrap ${
+              className={`rounded-lg px-2 sm:px-2.5 py-1 transition-all whitespace-nowrap ${
                 discipline === 'stats'
                   ? 'bg-white text-[#0F233C] shadow-xs'
                   : 'text-slate-200 hover:text-white'
@@ -128,7 +147,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
               role="tab"
               aria-selected={discipline === 'epi'}
               onClick={() => onChangeDiscipline('epi')}
-              className={`rounded-lg px-2.5 py-1 transition-all whitespace-nowrap ${
+              className={`rounded-lg px-2 sm:px-2.5 py-1 transition-all whitespace-nowrap ${
                 discipline === 'epi'
                   ? 'bg-teal-400 text-[#0F233C] shadow-xs'
                   : 'text-slate-200 hover:text-white'
@@ -136,12 +155,27 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             >
               流行病学
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={discipline === 'unified'}
+              onClick={() => onChangeDiscipline('unified')}
+              className={`rounded-lg px-2 sm:px-2.5 py-1 transition-all whitespace-nowrap ${
+                discipline === 'unified'
+                  ? 'bg-amber-400 text-[#0F233C] shadow-xs'
+                  : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              流统统一
+            </button>
           </div>
-          <div className="min-w-0 hidden xl:block">
-            <h1 className="text-[13px] font-extrabold text-[#0F233C] leading-tight truncate">
+          <div className="min-w-0 hidden 2xl:block">
+            <h1 className="text-[12.5px] font-extrabold text-[#0F233C] leading-tight truncate">
               {discipline === 'stats'
                 ? '第5/6/8章 · 竖向菱形计算答题工作台'
-                : '第1~8章 · 研究设计 / 频率 / 筛检 / 偏倚工作台'}
+                : discipline === 'epi'
+                  ? '第1~8章 · 研究设计 / 频率 / 筛检 / 偏倚工作台'
+                  : '流病设计 × 统计检验 · 全链路贯通工作台'}
             </h1>
           </div>
         </div>
@@ -156,11 +190,13 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
               key={id}
               type="button"
               onClick={() => onChangeView(id)}
-              className={`rounded-lg px-2.5 sm:px-3 py-1 text-[11.5px] font-bold transition-all whitespace-nowrap ${
+              className={`rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-[11.5px] font-bold transition-all whitespace-nowrap ${
                 activeView === id
                   ? discipline === 'epi'
                     ? 'bg-[#0D7A6F] text-white shadow-xs'
-                    : 'bg-[#0F233C] text-white shadow-xs'
+                    : discipline === 'unified'
+                      ? 'bg-[#272D6B] text-white shadow-xs'
+                      : 'bg-[#0F233C] text-white shadow-xs'
                   : 'text-slate-600 hover:text-[#0F233C] hover:bg-white/60'
               }`}
             >
@@ -174,10 +210,12 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
           <button
             type="button"
             onClick={onToggleQuiz}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-extrabold transition-all whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-extrabold transition-all whitespace-nowrap ${
               quizMode
                 ? 'bg-rose-700 text-white border-rose-700 shadow-sm'
-                : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
+                : discipline === 'unified'
+                  ? 'bg-indigo-50 text-indigo-900 border-indigo-300 hover:bg-indigo-100'
+                  : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
             }`}
           >
             <Target className="w-3.5 h-3.5" />
@@ -186,33 +224,60 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
                 ? '退出盲测'
                 : discipline === 'epi'
                   ? '寻路 & 偏倚抓虫'
-                  : '听题寻路盲测'}
+                  : discipline === 'unified'
+                    ? '流统连环盲测'
+                    : '听题寻路盲测'}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenPowerSim}
-            className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 px-2.5 py-1.5 text-[11.5px] font-extrabold transition-colors whitespace-nowrap"
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">
-              {discipline === 'epi' ? 'ROC & 混杂模拟' : '双峰 & CI模拟'}
-            </span>
-            <span className="sm:hidden">模拟</span>
-          </button>
+          {discipline === 'unified' ? (
+            <>
+              <button
+                type="button"
+                onClick={onOpenStatsValidator}
+                className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-extrabold transition-colors whitespace-nowrap"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>统计验证</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenEpiValidator}
+                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#0D7A6F] to-[#0B5D7A] hover:brightness-105 text-white px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-extrabold shadow-xs transition-all whitespace-nowrap"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>流病计算</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onOpenPowerSim}
+                className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-extrabold transition-colors whitespace-nowrap"
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">
+                  {discipline === 'epi' ? 'ROC & 混杂模拟' : '双峰 & CI模拟'}
+                </span>
+                <span className="sm:hidden">模拟</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={onOpenValidator}
-            className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#0D7A6F] to-[#0B5D7A] hover:brightness-105 text-white px-2.5 sm:px-3 py-1.5 text-[11.5px] font-extrabold shadow-xs transition-all whitespace-nowrap"
-          >
-            <Calculator className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">
-              {discipline === 'epi' ? '流病六模式计算器' : '原始数据 + 六模式验证'}
-            </span>
-            <span className="md:hidden">计算器</span>
-          </button>
+              <button
+                type="button"
+                onClick={onOpenValidator}
+                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#0D7A6F] to-[#0B5D7A] hover:brightness-105 text-white px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-extrabold shadow-xs transition-all whitespace-nowrap"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">
+                  {discipline === 'epi' ? '流病六模式计算器' : '原始数据 + 六模式验证'}
+                </span>
+                <span className="xl:hidden">
+                  {discipline === 'epi' ? '流病计算器' : '六模式验证'}
+                </span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -377,7 +442,9 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             placeholder={
               discipline === 'epi'
                 ? '搜 (/): OR / RR / 领先时间 / 串联 / Berkson...'
-                : '搜 (/): Yates / Kappa / Levene / OR / RR...'
+                : discipline === 'unified'
+                  ? '搜 (/): 双误差 / McNemar / OR / RR / NNT / 标化...'
+                  : '搜 (/): Yates / Kappa / Levene / OR / RR...'
             }
             className="outline-none text-[11.5px] text-slate-800 bg-transparent w-full sm:w-56"
           />

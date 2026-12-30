@@ -45,6 +45,22 @@ import { EPI_AUX_TOPICS } from '../epi/epiAuxTopics';
 import { BIAS_MATRIX, EPI_STATS_CROSS_LINKS } from '../epi/epiBiasData';
 import { EPI_PRESETS } from '../epi/epiPresets';
 import { BIAS_SPOTTER_BANK, EPI_PATH_QUIZ_BANK } from '../epi/epiQuizBank';
+import { PRESETS } from '../stats/presets';
+import {
+  DEFAULT_UT_EXPANDED,
+  UNIFIED_AUX_TOPICS,
+  UNIFIED_TERMINAL_IDS,
+  UNIFIED_TREE_NODE_MAP,
+  UNIFIED_TREE_NODES,
+  UT_CONVERGE_IDS,
+  UT_DEFAULT_PROFILE,
+} from '../unified/unifiedTree';
+import {
+  BRIDGE_CONCEPT_CARDS,
+  DUAL_ERROR_COMPARISON,
+  UNIFIED_CASE_STUDIES,
+} from '../unified/unifiedData';
+import { UNIFIED_QUIZ_BANK } from '../unified/unifiedQuizBank';
 import { formatRichMathNodes } from '../components/MathTex';
 import { buildVerticalDiamondGraph, computeCausalPath } from './dagreLayout';
 
@@ -435,5 +451,179 @@ describe('Vertical diamond DAG layout & 2022 syllabus invariants', () => {
     for (const bq of BIAS_SPOTTER_BANK) {
       expect(bq.options.some((o) => o.id === bq.correctOptionId)).toBe(true);
     }
+  });
+
+  it('enforces zero dead-ends, zero overlaps, valid dual links/presets, and 12 chain quizzes in Unified tab (流统统一)', () => {
+    const validLevels = new Set(['master', 'familiar', 'know']);
+    const allMaps = {
+      hypothesis: HYPOTHESIS_NODE_MAP,
+      ci: CI_NODE_MAP,
+      epi_design: EPI_DESIGN_NODE_MAP,
+      epi_freq: EPI_FREQ_NODE_MAP,
+      epi_screen: EPI_SCREEN_NODE_MAP,
+      uni_tree: UNIFIED_TREE_NODE_MAP,
+    } as const;
+
+    expect(UNIFIED_TREE_NODES).toHaveLength(19);
+    expect(UNIFIED_TERMINAL_IDS).toHaveLength(9);
+
+    // 1. Syllabus levels, aux badges, dual cross-links, and dual presets on every unified node
+    for (const n of UNIFIED_TREE_NODES) {
+      expect(validLevels.has(n.level), `Invalid level on ${n.id}`).toBe(true);
+      for (const b of n.auxBadges ?? []) {
+        if (!b.topicId.startsWith('__')) {
+          expect(
+            UNIFIED_AUX_TOPICS[b.topicId],
+            `Dangling Unified auxBadge ${b.topicId} on ${n.id}`
+          ).toBeDefined();
+        }
+      }
+      const statsPreset = n.detail.workedExample?.preset || n.convergenceProfile?.preset;
+      if (statsPreset) {
+        expect(PRESETS[statsPreset], `Missing stats preset ${statsPreset} on ${n.id}`).toBeDefined();
+      }
+      const epiPreset = n.detail.workedExample?.epiPreset || n.convergenceProfile?.epiPreset;
+      if (epiPreset) {
+        expect(
+          EPI_PRESETS[epiPreset as keyof typeof EPI_PRESETS],
+          `Missing epiPreset ${epiPreset} on ${n.id}`
+        ).toBeDefined();
+      }
+      for (const link of [
+        n.crossLink,
+        n.secondaryCrossLink,
+        n.convergenceProfile?.crossLink,
+        n.convergenceProfile?.secondaryCrossLink,
+      ]) {
+        if (link && link.view in allMaps) {
+          const targetMap = allMaps[link.view as keyof typeof allMaps];
+          expect(
+            targetMap[link.nodeId],
+            `Dangling unified crossLink ${link.view}:${link.nodeId} on ${n.id}`
+          ).toBeDefined();
+        }
+      }
+    }
+
+    for (const [id, topic] of Object.entries(UNIFIED_AUX_TOPICS)) {
+      expect(validLevels.has(topic.level), `Invalid level on Unified aux ${id}`).toBe(true);
+      expect(UNIFIED_TREE_NODE_MAP[topic.anchorNodeId], `Dangling Unified anchor ${id}`).toBeDefined();
+    }
+
+    // 2. Zero dead-ends in default & fully expanded states
+    for (const expanded of [DEFAULT_UT_EXPANDED, expandAll(UNIFIED_TREE_NODES)]) {
+      const { rfNodes, rfEdges } = buildVerticalDiamondGraph({
+        nodes: UNIFIED_TREE_NODES,
+        nodeMap: UNIFIED_TREE_NODE_MAP,
+        expanded,
+        convergeIds: UT_CONVERGE_IDS,
+        selectedNodeId: null,
+        highlightNodeIds: new Set(),
+        syllabusDimIds: new Set(),
+        searchHitId: null,
+        convergenceProfile: UT_DEFAULT_PROFILE,
+        quizMode: false,
+        quizSolvedIds: new Set(),
+        quizNextParentId: null,
+        quizWrongNodeId: null,
+      });
+      const outDeg = new Map<string, number>();
+      for (const n of rfNodes) outDeg.set(n.id, 0);
+      for (const e of rfEdges) outDeg.set(e.source, (outDeg.get(e.source) ?? 0) + 1);
+      for (const n of rfNodes) {
+        if (n.id === 'ut_gate_ebm') expect(outDeg.get(n.id)).toBe(0);
+        else expect(outDeg.get(n.id), `uni_tree dead-end: ${n.id}`).toBeGreaterThan(0);
+      }
+    }
+
+    // 3. Zero overlaps when fully expanded
+    const full = buildVerticalDiamondGraph({
+      nodes: UNIFIED_TREE_NODES,
+      nodeMap: UNIFIED_TREE_NODE_MAP,
+      expanded: expandAll(UNIFIED_TREE_NODES),
+      convergeIds: UT_CONVERGE_IDS,
+      selectedNodeId: 'ut_cc_matched_stat',
+      highlightNodeIds: computeCausalPath('ut_cc_matched_stat', UNIFIED_TREE_NODE_MAP, UT_CONVERGE_IDS),
+      syllabusDimIds: new Set(),
+      searchHitId: null,
+      convergenceProfile: UNIFIED_TREE_NODE_MAP.ut_cc_matched_stat.convergenceProfile!,
+      quizMode: false,
+      quizSolvedIds: new Set(),
+      quizNextParentId: null,
+      quizWrongNodeId: null,
+    });
+    expect(full.rfNodes).toHaveLength(UNIFIED_TREE_NODES.length);
+    for (let i = 0; i < full.rfNodes.length; i++) {
+      for (let j = i + 1; j < full.rfNodes.length; j++) {
+        const a = full.rfNodes[i];
+        const b = full.rfNodes[j];
+        const aw = (a.style?.width as number) || 300;
+        const bw = (b.style?.width as number) || 300;
+        const overlapX = a.position.x < b.position.x + bw && a.position.x + aw > b.position.x;
+        const overlapY = a.position.y < b.position.y + 150 && a.position.y + 150 > b.position.y;
+        expect(overlapX && overlapY, `uni_tree overlap: ${a.id} & ${b.id}`).toBe(false);
+      }
+    }
+
+    // 4. Bridge data & 6 end-to-end case studies
+    expect(DUAL_ERROR_COMPARISON).toHaveLength(6);
+    expect(BRIDGE_CONCEPT_CARDS).toHaveLength(6);
+    for (const card of BRIDGE_CONCEPT_CARDS) {
+      expect(validLevels.has(card.level)).toBe(true);
+      if (card.jumpStats && card.jumpStats.view in allMaps) {
+        expect(allMaps[card.jumpStats.view as keyof typeof allMaps][card.jumpStats.nodeId]).toBeDefined();
+      }
+      if (card.jumpEpi && card.jumpEpi.view in allMaps) {
+        expect(allMaps[card.jumpEpi.view as keyof typeof allMaps][card.jumpEpi.nodeId]).toBeDefined();
+      }
+    }
+
+    expect(UNIFIED_CASE_STUDIES).toHaveLength(6);
+    for (const cs of UNIFIED_CASE_STUDIES) {
+      expect(cs.steps).toHaveLength(4);
+      if (cs.statsPreset) expect(PRESETS[cs.statsPreset]).toBeDefined();
+      if (cs.epiPreset) expect(EPI_PRESETS[cs.epiPreset]).toBeDefined();
+      if (cs.jumpEpi.view in allMaps) {
+        expect(allMaps[cs.jumpEpi.view as keyof typeof allMaps][cs.jumpEpi.nodeId]).toBeDefined();
+      }
+      if (cs.jumpStats.view in allMaps) {
+        expect(allMaps[cs.jumpStats.view as keyof typeof allMaps][cs.jumpStats.nodeId]).toBeDefined();
+      }
+    }
+
+    // 5. All 12 Unified two-step chain blind quizzes + candidate non-dim check
+    expect(UNIFIED_QUIZ_BANK).toHaveLength(12);
+    for (const q of UNIFIED_QUIZ_BANK) {
+      expect(q.targetPath).toHaveLength(2);
+      const [step1, step2] = q.targetPath;
+      expect(UNIFIED_TREE_NODE_MAP[step1]?.parentId).toBe('ut_epi_stage');
+      expect(UNIFIED_TREE_NODE_MAP[step2]?.parentId).toBe(step1);
+      expect(UNIFIED_TREE_NODE_MAP[step2]?.isTerminalMethod).toBe(true);
+      if (q.statsPreset) expect(PRESETS[q.statsPreset]).toBeDefined();
+      if (q.epiPreset) expect(EPI_PRESETS[q.epiPreset]).toBeDefined();
+    }
+
+    const quizStage2 = buildVerticalDiamondGraph({
+      nodes: UNIFIED_TREE_NODES,
+      nodeMap: UNIFIED_TREE_NODE_MAP,
+      expanded: {
+        ut_entry: true,
+        ut_epi_stage: true,
+        ut_cc_design: true,
+      },
+      convergeIds: UT_CONVERGE_IDS,
+      selectedNodeId: null,
+      highlightNodeIds: new Set(['ut_entry', 'ut_epi_stage', 'ut_cc_design']),
+      syllabusDimIds: new Set(),
+      searchHitId: null,
+      convergenceProfile: UT_DEFAULT_PROFILE,
+      quizMode: true,
+      quizSolvedIds: new Set(['ut_cc_design']),
+      quizNextParentId: 'ut_cc_design',
+      quizWrongNodeId: null,
+    });
+    const matchedLeaf = quizStage2.rfNodes.find((n) => n.id === 'ut_cc_matched_stat');
+    expect(matchedLeaf?.data.quizState).toBe('target-next');
+    expect(matchedLeaf?.data.isDimmedByPath).toBe(false);
   });
 });

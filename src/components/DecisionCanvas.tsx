@@ -33,11 +33,16 @@ import type {
 } from '../data/types';
 import { AUX_TOPICS } from '../data/auxTopics';
 import { EPI_AUX_TOPICS } from '../epi/epiAuxTopics';
+import { UNIFIED_AUX_TOPICS } from '../unified/unifiedTree';
 import type { DagNodeData } from '../layout/dagreLayout';
 import type { PresetKey } from '../stats/presets';
 import { MathTex, MaskChip, RichMathText } from './MathTex';
 
-const ALL_AUX_TOPICS: Record<string, AuxTopic> = { ...AUX_TOPICS, ...EPI_AUX_TOPICS };
+const ALL_AUX_TOPICS: Record<string, AuxTopic> = {
+  ...AUX_TOPICS,
+  ...EPI_AUX_TOPICS,
+  ...UNIFIED_AUX_TOPICS,
+};
 
 export type CanvasScrollMode = 'pan' | 'zoom';
 
@@ -421,7 +426,7 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
                 {prof.slot0Tag ? `${prof.slot0Tag}：` : '自由度 / 判据：'}
                 <RichMathText text={prof.dfLabel} />
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {prof.crossLink && !cb?.quizMode && (
                   <button
                     type="button"
@@ -434,7 +439,42 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
                     ⇄ {prof.crossLink.label}
                   </button>
                 )}
-                {(prof.preset || prof.epiPreset) && !cb?.quizMode && (
+                {prof.secondaryCrossLink && !cb?.quizMode && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cb?.onCrossLink?.(prof.secondaryCrossLink!);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md bg-teal-50 border border-teal-300 text-teal-800 px-2 py-0.5 text-[10.5px] font-bold hover:bg-teal-100 transition-colors"
+                  >
+                    ⇄ {prof.secondaryCrossLink.label}
+                  </button>
+                )}
+                {prof.preset && prof.epiPreset && !cb?.quizMode ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        cb?.onOpenValidatorPreset(prof.preset);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md bg-indigo-700 text-white px-2 py-0.5 text-[10.5px] font-bold hover:bg-indigo-800 transition-colors"
+                    >
+                      <Calculator className="w-3 h-3" /> 统计验证
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        cb?.onOpenEpiValidatorPreset?.(prof.epiPreset);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md bg-teal-700 text-white px-2 py-0.5 text-[10.5px] font-bold hover:bg-teal-800 transition-colors"
+                    >
+                      <Calculator className="w-3 h-3" /> 流病验证
+                    </button>
+                  </>
+                ) : (prof.preset || prof.epiPreset) && !cb?.quizMode ? (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -446,7 +486,7 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
                   >
                     <Calculator className="w-3 h-3" /> 验证器实算
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           </>

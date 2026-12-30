@@ -13,7 +13,6 @@ import {
 import type { AnyWorkbenchView, Discipline, SyllabusLevel } from '../data/types';
 import {
   BIAS_MATRIX,
-  EPI_STATS_CROSS_LINKS,
   type BiasCategory,
 } from '../epi/epiBiasData';
 import { RichMathText } from './MathTex';
@@ -22,6 +21,7 @@ interface EpiBiasWorkbenchProps {
   onJumpToNode: (discipline: Discipline, view: AnyWorkbenchView, nodeId: string) => void;
   onOpenConfoundingSim: () => void;
   onOpenScreeningSim: () => void;
+  onOpenUnifiedBridge: () => void;
 }
 
 const CAT_META: Record<BiasCategory | 'all', { label: string; cls: string }> = {
@@ -43,6 +43,7 @@ export const EpiBiasWorkbench: React.FC<EpiBiasWorkbenchProps> = ({
   onJumpToNode,
   onOpenConfoundingSim,
   onOpenScreeningSim,
+  onOpenUnifiedBridge,
 }) => {
   const [catFilter, setCatFilter] = useState<BiasCategory | 'all'>('all');
   const [kw, setKw] = useState('');
@@ -77,16 +78,24 @@ export const EpiBiasWorkbench: React.FC<EpiBiasWorkbenchProps> = ({
             <div className="space-y-1.5 max-w-2xl">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-300" />
-                跨章节横向排雷 · 第 4 / 5 / 6 / 7 / 8 章偏倚总览 + 流统互通
+                跨章节横向排雷 · 第 4 / 5 / 6 / 7 / 8 章 12 种必考偏倚总览
               </div>
               <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
-                流行病学高频偏倚诊断矩阵 &amp; 流病 ⇄ 统计学双向直通车
+                流行病学高频偏倚诊断矩阵
               </h2>
               <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">
                 系统误差（偏倚）<b>无法通过增大样本量消除</b>。选择偏倚靠设计预防，信息偏倚靠盲法与客观记录控制，<b>混杂偏倚</b>是唯一可在分析阶段靠分层（Mantel-Haenszel）或多因素回归补救的偏倚。
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={onOpenUnifiedBridge}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-slate-100 text-[#0F233C] px-3.5 py-2 text-xs font-extrabold shadow-sm transition-colors"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-700" />
+                进入「流统统一」看双误差与双向直通表
+              </button>
               <button
                 type="button"
                 onClick={onOpenConfoundingSim}
@@ -220,69 +229,24 @@ export const EpiBiasWorkbench: React.FC<EpiBiasWorkbenchProps> = ({
           </div>
         </section>
 
-        {/* Section 2: Epidemiology <-> Medical Statistics Bidirectional Bridge */}
-        <section className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <ArrowLeftRight className="w-4 h-4 text-[#0D7A6F]" />
-              <h3 className="text-[15px] font-extrabold text-[#0F233C]">
-                流病 ⇄ 统计学双向直通对照表（点击按钮直接跨学科跳转节点）
-              </h3>
+        {/* Slim Banner pointing to Unified Bridge */}
+        <section className="rounded-2xl bg-indigo-50/90 border border-indigo-200 p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div className="space-y-0.5">
+            <div className="text-[13.5px] font-extrabold text-indigo-950 flex items-center gap-1.5">
+              <ArrowLeftRight className="w-4 h-4 text-indigo-700" />
+              想系统对比「随机误差 vs 系统偏倚」与 8 大流病 ⇄ 统计学双向直通表？
             </div>
-            <span className="text-[11px] font-bold text-slate-500">
-              打通《流行病学》研究设计与《医学统计学》第 5/6/8 章检验方法
-            </span>
+            <p className="text-xs text-indigo-900/85">
+              已整体升级沉淀至顶部第 3 标签页【流统统一 → 双误差与桥梁】，配套全链路融合树与 6 大一条龙实战案例。
+            </p>
           </div>
-
-          <div className="divide-y divide-slate-200">
-            {EPI_STATS_CROSS_LINKS.map((row) => (
-              <div
-                key={row.id}
-                className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center hover:bg-slate-50/70 transition-colors"
-              >
-                <div className="lg:col-span-4 space-y-1">
-                  <div className="text-[12.5px] font-extrabold text-[#0F233C]">
-                    <RichMathText text={row.epiScenario} />
-                  </div>
-                  <div className="text-[11.5px] font-bold text-teal-800">
-                    流病指标：<RichMathText text={row.epiMetric} />
-                  </div>
-                </div>
-
-                <div className="lg:col-span-4 space-y-1">
-                  <div className="text-[12px] font-extrabold text-indigo-900">
-                    对应统计方法：<RichMathText text={row.statsMethod} />
-                  </div>
-                  <div className="text-[11.5px] text-slate-600 leading-relaxed">
-                    <RichMathText text={row.bridgeExplanation} />
-                  </div>
-                </div>
-
-                <div className="lg:col-span-4 flex items-center gap-2 flex-wrap lg:justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onJumpToNode('epi', row.epiTarget.view, row.epiTarget.nodeId)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 px-2.5 py-1.5 text-[11px] font-extrabold transition-colors"
-                  >
-                    流行病学：{row.epiTarget.label} <ArrowRight className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onJumpToNode(
-                        row.statsTarget.discipline,
-                        row.statsTarget.view,
-                        row.statsTarget.nodeId
-                      )
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-900 px-2.5 py-1.5 text-[11px] font-extrabold transition-colors"
-                  >
-                    医学统计学：{row.statsTarget.label} <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={onOpenUnifiedBridge}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F233C] hover:bg-slate-800 text-white px-3.5 py-2 text-xs font-extrabold shadow-xs transition-colors shrink-0"
+          >
+            前往「流统统一」 <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </section>
       </div>
     </div>

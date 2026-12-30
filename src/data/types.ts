@@ -1,11 +1,12 @@
 import type { PresetKey } from '../stats/presets';
 
-export type Discipline = 'stats' | 'epi';
+export type Discipline = 'stats' | 'epi' | 'unified';
 export type SyllabusLevel = 'master' | 'familiar' | 'know';
 export type SyllabusFilter = 'all' | 'master' | 'mf';
 export type WorkbenchView = 'hypothesis' | 'ci' | 'equivalence';
 export type EpiView = 'epi_design' | 'epi_freq' | 'epi_screen' | 'epi_bias';
-export type AnyWorkbenchView = WorkbenchView | EpiView;
+export type UnifiedView = 'uni_tree' | 'uni_bridge' | 'uni_cases';
+export type AnyWorkbenchView = WorkbenchView | EpiView | UnifiedView;
 
 export interface CrossDisciplineLink {
   discipline: Discipline;
@@ -82,6 +83,7 @@ export interface DynamicConvergenceProfile {
   slot1LabelA?: string;
   slot1LabelB?: string;
   crossLink?: CrossDisciplineLink;
+  secondaryCrossLink?: CrossDisciplineLink;
 }
 
 export interface TreeNodeSpec {
@@ -110,6 +112,8 @@ export interface TreeNodeSpec {
   convergenceProfile?: DynamicConvergenceProfile;
   /** Optional cross-discipline jump button (e.g. Epi OR <-> Stats Chi-square) */
   crossLink?: CrossDisciplineLink;
+  /** Optional second cross-discipline jump button (used by Unified nodes linking both Epi & Stats) */
+  secondaryCrossLink?: CrossDisciplineLink;
   /** Optional explicit slot index (0, 1, 2) for convergence spine nodes */
   convergeSlot?: 0 | 1 | 2;
   detail: NodeDetail;

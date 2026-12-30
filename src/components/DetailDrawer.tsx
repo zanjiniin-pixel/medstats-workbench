@@ -18,10 +18,15 @@ import type {
 } from '../data/types';
 import { AUX_TOPICS } from '../data/auxTopics';
 import { EPI_AUX_TOPICS } from '../epi/epiAuxTopics';
+import { UNIFIED_AUX_TOPICS } from '../unified/unifiedTree';
 import type { PresetKey } from '../stats/presets';
 import { MathTex, RichMathText } from './MathTex';
 
-const ALL_AUX_TOPICS: Record<string, AuxTopic> = { ...AUX_TOPICS, ...EPI_AUX_TOPICS };
+const ALL_AUX_TOPICS: Record<string, AuxTopic> = {
+  ...AUX_TOPICS,
+  ...EPI_AUX_TOPICS,
+  ...UNIFIED_AUX_TOPICS,
+};
 
 export type DrawerTarget =
   | { kind: 'node'; node: TreeNodeSpec }
@@ -77,10 +82,16 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   const activeCrossLink = isNode
     ? target.node.crossLink || target.node.convergenceProfile?.crossLink
     : target.topic.crossLink;
+  const activeSecondaryCrossLink = isNode
+    ? target.node.secondaryCrossLink || target.node.convergenceProfile?.secondaryCrossLink
+    : undefined;
+  const isUnifiedDualMode =
+    discipline === 'unified' || (!!activePreset && !!activeEpiPreset);
   const isEpiItem =
-    discipline === 'epi' ||
-    (!isNode && target.topic.discipline === 'epi') ||
-    !!activeEpiPreset;
+    !isUnifiedDualMode &&
+    (discipline === 'epi' ||
+      (!isNode && target.topic.discipline === 'epi') ||
+      !!activeEpiPreset);
 
   const attachedBadges =
     parentNode?.auxBadges?.filter(
@@ -369,18 +380,35 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 📏 打开 CI 精密度 &amp; 参考值范围同屏对比模拟器
               </button>
             )}
-          {activeCrossLink && onCrossLink && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onCrossLink(activeCrossLink);
-              }}
-              className="w-full rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-xs py-2.5 px-3 flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5" />
-              流统双向直通：{activeCrossLink.label}
-            </button>
+          {(activeCrossLink || activeSecondaryCrossLink) && onCrossLink && (
+            <div className="space-y-2">
+              {activeCrossLink && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onCrossLink(activeCrossLink);
+                  }}
+                  className="w-full rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-extrabold text-xs py-2.5 px-3 flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  直达原学科节点：{activeCrossLink.label}
+                </button>
+              )}
+              {activeSecondaryCrossLink && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onCrossLink(activeSecondaryCrossLink);
+                  }}
+                  className="w-full rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-xs py-2.5 px-3 flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  直达原学科节点：{activeSecondaryCrossLink.label}
+                </button>
+              )}
+            </div>
           )}
           {!isNode && target.topic.id === 'epi_aux_cutoff_roc' && onOpenEpiSim && (
             <button
@@ -410,25 +438,52 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-200 bg-white flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              if (isEpiItem) {
-                onOpenEpiValidatorPreset?.(activeEpiPreset);
-              } else {
-                onOpenValidatorPreset(activePreset);
-              }
-            }}
-            className="flex-1 rounded-lg bg-[#0F233C] hover:bg-slate-800 text-white text-xs font-extrabold py-2 px-3 flex items-center justify-center gap-1.5 transition-colors"
-          >
-            <Calculator className="w-3.5 h-3.5" />
-            {isEpiItem ? '打开流病六模式验证器演练' : '打开六模式验证器演练'}
-          </button>
+          {isUnifiedDualMode ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenValidatorPreset(activePreset);
+                }}
+                className="flex-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold py-2 px-2.5 flex items-center justify-center gap-1 transition-colors"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                统计验证器
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenEpiValidatorPreset?.(activeEpiPreset);
+                }}
+                className="flex-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2 px-2.5 flex items-center justify-center gap-1 transition-colors"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                流病计算器
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                if (isEpiItem) {
+                  onOpenEpiValidatorPreset?.(activeEpiPreset);
+                } else {
+                  onOpenValidatorPreset(activePreset);
+                }
+              }}
+              className="flex-1 rounded-lg bg-[#0F233C] hover:bg-slate-800 text-white text-xs font-extrabold py-2 px-3 flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              {isEpiItem ? '打开流病六模式验证器演练' : '打开六模式验证器演练'}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold py-2 px-4 transition-colors"
+            className="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold py-2 px-3.5 transition-colors"
           >
             关闭
           </button>

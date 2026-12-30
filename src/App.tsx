@@ -47,6 +47,17 @@ import {
   EPI_PATH_QUIZ_BANK,
   type EpiTreeView,
 } from './epi/epiQuizBank';
+import {
+  DEFAULT_UT_EXPANDED,
+  UNIFIED_AUX_TOPIC_LIST,
+  UNIFIED_AUX_TOPICS,
+  UNIFIED_TERMINAL_IDS,
+  UNIFIED_TREE_NODE_MAP,
+  UNIFIED_TREE_NODES,
+  UT_CONVERGE_IDS,
+  UT_DEFAULT_PROFILE,
+} from './unified/unifiedTree';
+import { UNIFIED_QUIZ_BANK } from './unified/unifiedQuizBank';
 import type { EpiPresetKey } from './epi/epiPresets';
 import type {
   AnyWorkbenchView,
@@ -67,6 +78,8 @@ import {
 } from './components/DecisionCanvas';
 import { EquivalenceWorkbench } from './components/EquivalenceWorkbench';
 import { EpiBiasWorkbench } from './components/EpiBiasWorkbench';
+import { UnifiedBridgeWorkbench } from './components/UnifiedBridgeWorkbench';
+import { UnifiedCasesWorkbench } from './components/UnifiedCasesWorkbench';
 import { DetailDrawer, type DrawerTarget } from './components/DetailDrawer';
 import { ValidatorModal } from './components/ValidatorModal';
 import { EpiValidatorModal } from './components/EpiValidatorModal';
@@ -78,9 +91,16 @@ import {
   type EpiPathScope,
   type EpiQuizModeKind,
 } from './components/EpiBlindQuizBar';
+import { UnifiedBlindQuizBar } from './components/UnifiedBlindQuizBar';
 import { HelpModal } from './components/HelpModal';
 
-type TreeViewId = 'hypothesis' | 'ci' | 'epi_design' | 'epi_freq' | 'epi_screen';
+type TreeViewId =
+  | 'hypothesis'
+  | 'ci'
+  | 'epi_design'
+  | 'epi_freq'
+  | 'epi_screen'
+  | 'uni_tree';
 
 interface TreeConfig {
   discipline: Discipline;
@@ -144,17 +164,48 @@ const TREE_CONFIGS: Record<TreeViewId, TreeConfig> = {
     terminalIds: EPI_SCREEN_TERMINAL_IDS,
     quickBarLabel: '⚡ 筛检与诊断 5 维评价推演：',
   },
+  uni_tree: {
+    discipline: 'unified',
+    nodes: UNIFIED_TREE_NODES,
+    nodeMap: UNIFIED_TREE_NODE_MAP,
+    convergeIds: UT_CONVERGE_IDS,
+    defaultProfile: UT_DEFAULT_PROFILE,
+    defaultExpanded: DEFAULT_UT_EXPANDED,
+    terminalIds: UNIFIED_TERMINAL_IDS,
+    quickBarLabel: '⚡ 9 条「流病 → 统计」全链路推演：',
+  },
 };
 
-const ALL_AUX_TOPICS: Record<string, AuxTopic> = { ...AUX_TOPICS, ...EPI_AUX_TOPICS };
-const ALL_AUX_LIST: AuxTopic[] = [...AUX_TOPIC_LIST, ...EPI_AUX_TOPIC_LIST];
+const ALL_AUX_TOPICS: Record<string, AuxTopic> = {
+  ...AUX_TOPICS,
+  ...EPI_AUX_TOPICS,
+  ...UNIFIED_AUX_TOPICS,
+};
+const ALL_AUX_LIST: AuxTopic[] = [
+  ...AUX_TOPIC_LIST,
+  ...EPI_AUX_TOPIC_LIST,
+  ...UNIFIED_AUX_TOPIC_LIST,
+];
 
 function isTreeView(v: AnyWorkbenchView): v is TreeViewId {
-  return v !== 'equivalence' && v !== 'epi_bias';
+  return (
+    v !== 'equivalence' &&
+    v !== 'epi_bias' &&
+    v !== 'uni_bridge' &&
+    v !== 'uni_cases'
+  );
 }
 
 function disciplineOfView(v: AnyWorkbenchView): Discipline {
-  return v.startsWith('epi_') ? 'epi' : 'stats';
+  if (v.startsWith('uni_')) return 'unified';
+  if (v.startsWith('epi_')) return 'epi';
+  return 'stats';
+}
+
+function defaultViewForDiscipline(d: Discipline): AnyWorkbenchView {
+  if (d === 'unified') return 'uni_tree';
+  if (d === 'epi') return 'epi_design';
+  return 'hypothesis';
 }
 
 interface SearchResultItem {
@@ -206,9 +257,12 @@ function detectInitialDiscipline(): Discipline {
   try {
     const params = new URLSearchParams(window.location.search);
     const subj = params.get('subject')?.toLowerCase();
-    if (subj === 'epi' || window.location.hash.toLowerCase() === '#epi') return 'epi';
-    if (subj === 'stats' || window.location.hash.toLowerCase() === '#stats') return 'stats';
+    const hash = window.location.hash.toLowerCase();
+    if (subj === 'unified' || hash === '#unified') return 'unified';
+    if (subj === 'epi' || hash === '#epi') return 'epi';
+    if (subj === 'stats' || hash === '#stats') return 'stats';
     const saved = window.localStorage.getItem('medstats_discipline_v1');
+    if (saved === 'unified') return 'unified';
     if (saved === 'epi') return 'epi';
   } catch {
     // ignore storage/URL issues in restricted contexts
@@ -219,11 +273,12 @@ function detectInitialDiscipline(): Discipline {
 export default function App() {
   const [discipline, setDiscipline] = useState<Discipline>(() => detectInitialDiscipline());
   const [activeView, setActiveView] = useState<AnyWorkbenchView>(() =>
-    detectInitialDiscipline() === 'epi' ? 'epi_design' : 'hypothesis'
+    defaultViewForDiscipline(detectInitialDiscipline())
   );
   const [lastViewByDisc, setLastViewByDisc] = useState<Record<Discipline, AnyWorkbenchView>>({
     stats: 'hypothesis',
     epi: 'epi_design',
+    unified: 'uni_tree',
   });
 
   const [syllabusFilter, setSyllabusFilter] = useState<SyllabusFilter>('all');
@@ -238,7 +293,7 @@ export default function App() {
   const [maskMode, setMaskMode] = useState<boolean>(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Unified expansion & selection state across all 5 tree views
+  // Unified expansion & selection state across all 6 tree views
   const [expandedByView, setExpandedByView] = useState<
     Record<TreeViewId, Record<string, boolean>>
   >({
@@ -247,6 +302,7 @@ export default function App() {
     epi_design: DEFAULT_ED_EXPANDED,
     epi_freq: DEFAULT_EF_EXPANDED,
     epi_screen: DEFAULT_ES_EXPANDED,
+    uni_tree: DEFAULT_UT_EXPANDED,
   });
 
   const [selectedByView, setSelectedByView] = useState<Record<TreeViewId, string | null>>({
@@ -255,6 +311,7 @@ export default function App() {
     epi_design: null,
     epi_freq: null,
     epi_screen: null,
+    uni_tree: null,
   });
 
   // Canvas fit/focus triggers
@@ -316,6 +373,16 @@ export default function App() {
   const [biasCorrectCount, setBiasCorrectCount] = useState<number>(0);
   const [biasAttemptedCount, setBiasAttemptedCount] = useState<number>(0);
 
+  // Unified Cross-Discipline Chain Blind Quiz state (12 two-step questions on uni_tree)
+  const [uniQuizIdx, setUniQuizIdx] = useState<number>(0);
+  const [uniSolvedSteps, setUniSolvedSteps] = useState<string[]>([]);
+  const [uniWrongHint, setUniWrongHint] = useState<string | null>(null);
+  const [uniWrongFlashId, setUniWrongFlashId] = useState<string | null>(null);
+  const [uniHadMistake, setUniHadMistake] = useState<boolean>(false);
+  const [uniFirstTryCount, setUniFirstTryCount] = useState<number>(0);
+  const [uniAttemptedCount, setUniAttemptedCount] = useState<number>(0);
+  const [uniStreak, setUniStreak] = useState<number>(0);
+
   // Toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -335,9 +402,7 @@ export default function App() {
       setSearchHitNodeId(null);
       setDiscipline(nextDisc);
       const nextView =
-        targetView ??
-        lastViewByDisc[nextDisc] ??
-        (nextDisc === 'epi' ? 'epi_design' : 'hypothesis');
+        targetView ?? lastViewByDisc[nextDisc] ?? defaultViewForDiscipline(nextDisc);
       setActiveView(nextView);
       setLastViewByDisc((prev) => ({ ...prev, [nextDisc]: nextView }));
       setFitTrigger((v) => v + 1);
@@ -352,9 +417,11 @@ export default function App() {
         // ignore
       }
       showToast(
-        nextDisc === 'epi'
-          ? '已切至【流行病学工作台】（第 1~8 章 · 3 棵菱形树 + 偏倚诊断矩阵）'
-          : '已切至【医学统计学工作台】（第 5/6/8 章 · 假设检验 + 参数估计）'
+        nextDisc === 'unified'
+          ? '已切至【流统统一】（全链路融合树 + 双误差桥梁 + 6 大一条龙实战案例）'
+          : nextDisc === 'epi'
+            ? '已切至【流行病学工作台】（第 1~8 章 · 3 棵菱形树 + 偏倚诊断矩阵）'
+            : '已切至【医学统计学工作台】（第 5/6/8 章 · 假设检验 + 参数估计）'
       );
     },
     [lastViewByDisc, quizMode, showToast]
@@ -391,9 +458,26 @@ export default function App() {
         if (spec) {
           setDrawerTarget({ kind: 'node', node: spec });
           showToast(
-            `⇄ 已直达【${targetDisc === 'epi' ? '流行病学' : '医学统计学'}】${spec.title}`
+            `⇄ 已直达【${
+              targetDisc === 'unified'
+                ? '流统统一'
+                : targetDisc === 'epi'
+                  ? '流行病学'
+                  : '医学统计学'
+            }】${spec.title}`
           );
         }
+      } else {
+        setDrawerTarget(null);
+        const viewLabel =
+          targetView === 'equivalence'
+            ? 'CI ⇄ 假设检验对照'
+            : targetView === 'epi_bias'
+              ? '流行病学偏倚诊断矩阵'
+              : targetView === 'uni_bridge'
+                ? '流统双误差与概念桥梁'
+                : '流统一条龙实战案例';
+        showToast(`⇄ 已直达【${viewLabel}】`);
       }
       setSearchHitNodeId(nodeId);
       setFocusNodeId(nodeId);
@@ -472,15 +556,33 @@ export default function App() {
         return;
       }
       if (e.key === '1') {
-        handleChangeView(discipline === 'epi' ? 'epi_design' : 'hypothesis');
+        handleChangeView(
+          discipline === 'unified'
+            ? 'uni_tree'
+            : discipline === 'epi'
+              ? 'epi_design'
+              : 'hypothesis'
+        );
         return;
       }
       if (e.key === '2') {
-        handleChangeView(discipline === 'epi' ? 'epi_freq' : 'ci');
+        handleChangeView(
+          discipline === 'unified'
+            ? 'uni_bridge'
+            : discipline === 'epi'
+              ? 'epi_freq'
+              : 'ci'
+        );
         return;
       }
       if (e.key === '3') {
-        handleChangeView(discipline === 'epi' ? 'epi_screen' : 'equivalence');
+        handleChangeView(
+          discipline === 'unified'
+            ? 'uni_cases'
+            : discipline === 'epi'
+              ? 'epi_screen'
+              : 'equivalence'
+        );
         return;
       }
       if (e.key === '4' && discipline === 'epi') {
@@ -560,9 +662,11 @@ export default function App() {
     };
 
     const orderedTreeIds: TreeViewId[] =
-      discipline === 'epi'
-        ? ['epi_design', 'epi_freq', 'epi_screen', 'hypothesis', 'ci']
-        : ['hypothesis', 'ci', 'epi_design', 'epi_freq', 'epi_screen'];
+      discipline === 'unified'
+        ? ['uni_tree', 'epi_design', 'hypothesis', 'ci', 'epi_freq', 'epi_screen']
+        : discipline === 'epi'
+          ? ['epi_design', 'epi_freq', 'epi_screen', 'uni_tree', 'hypothesis', 'ci']
+          : ['hypothesis', 'ci', 'uni_tree', 'epi_design', 'epi_freq', 'epi_screen'];
 
     for (const vid of orderedTreeIds) {
       const cfg = TREE_CONFIGS[vid];
@@ -574,9 +678,11 @@ export default function App() {
     }
 
     const orderedAux =
-      discipline === 'epi'
-        ? [...EPI_AUX_TOPIC_LIST, ...AUX_TOPIC_LIST]
-        : ALL_AUX_LIST;
+      discipline === 'unified'
+        ? [...UNIFIED_AUX_TOPIC_LIST, ...EPI_AUX_TOPIC_LIST, ...AUX_TOPIC_LIST]
+        : discipline === 'epi'
+          ? [...EPI_AUX_TOPIC_LIST, ...UNIFIED_AUX_TOPIC_LIST, ...AUX_TOPIC_LIST]
+          : ALL_AUX_LIST;
 
     for (const aux of orderedAux) {
       const we = aux.detail.workedExample;
@@ -783,17 +889,49 @@ export default function App() {
   const safeBiasIdx = biasIdx % BIAS_SPOTTER_BANK.length;
   const activeBiasQuestion = BIAS_SPOTTER_BANK[safeBiasIdx];
 
+  /* ===================== UNIFIED CHAIN BLIND QUIZ ===================== */
+  const safeUniQuizIdx = uniQuizIdx % UNIFIED_QUIZ_BANK.length;
+  const activeUniQuiz = UNIFIED_QUIZ_BANK[safeUniQuizIdx] ?? UNIFIED_QUIZ_BANK[0];
+  const uniQuizCompleted =
+    quizMode && discipline === 'unified' && uniSolvedSteps.length >= activeUniQuiz.targetPath.length;
+
+  const startUnifiedQuizQuestion = useCallback((idx: number) => {
+    setUniQuizIdx(idx % UNIFIED_QUIZ_BANK.length);
+    setUniSolvedSteps([]);
+    setUniWrongHint(null);
+    setUniWrongFlashId(null);
+    setUniHadMistake(false);
+    setDrawerTarget(null);
+    setSelectedByView((prev) => ({ ...prev, uni_tree: null }));
+    setActiveView('uni_tree');
+    setExpandedByView((prev) => ({
+      ...prev,
+      uni_tree: {
+        ut_entry: true,
+        ut_epi_stage: true,
+        ut_desc_design: false,
+        ut_cohort_design: false,
+        ut_cc_design: false,
+        ut_rct_design: false,
+        ut_screen_design: false,
+      },
+    }));
+    setFitTrigger((v) => v + 1);
+  }, []);
+
   const handleToggleQuiz = () => {
     if (quizMode) {
       setQuizMode(false);
       setQuizWrongHint(null);
       setEpiWrongHint(null);
+      setUniWrongHint(null);
       setExpandedByView({
         hypothesis: DEFAULT_HT_EXPANDED,
         ci: DEFAULT_CI_EXPANDED,
         epi_design: DEFAULT_ED_EXPANDED,
         epi_freq: DEFAULT_EF_EXPANDED,
         epi_screen: DEFAULT_ES_EXPANDED,
+        uni_tree: DEFAULT_UT_EXPANDED,
       });
       setSelectedByView({
         hypothesis: null,
@@ -801,6 +939,7 @@ export default function App() {
         epi_design: null,
         epi_freq: null,
         epi_screen: null,
+        uni_tree: null,
       });
       setFitTrigger((v) => v + 1);
       showToast('已退出盲测刷题模式');
@@ -808,7 +947,10 @@ export default function App() {
     }
 
     setQuizMode(true);
-    if (discipline === 'stats') {
+    if (discipline === 'unified') {
+      startUnifiedQuizQuestion(0);
+      showToast('已进入流统综合连环盲测：第 1 关选流行病学设计 → 第 2 关配医学统计方法！');
+    } else if (discipline === 'stats') {
       const initialScope: QuizScope = activeView === 'ci' ? 'ci' : 'all';
       setQuizScope(initialScope);
       startStatsQuizQuestion(0, initialScope);
@@ -969,6 +1111,70 @@ export default function App() {
     [activeEpiQuiz, epiHadMistake, epiQuizCompleted, epiSolvedSteps, showToast]
   );
 
+  const handleUnifiedQuizNodeClick = useCallback(
+    (nodeId: string) => {
+      const cfg = TREE_CONFIGS.uni_tree;
+      const ignoreRoots = ['ut_entry', 'ut_epi_stage'];
+
+      if (uniQuizCompleted) {
+        const spec = cfg.nodeMap[nodeId];
+        if (spec) setDrawerTarget({ kind: 'node', node: spec });
+        return;
+      }
+
+      const stepIdx = uniSolvedSteps.length;
+      const expectedNodeId = activeUniQuiz.targetPath[stepIdx];
+      const expectedParentId = cfg.nodeMap[expectedNodeId]?.parentId;
+      const clickedSpec = cfg.nodeMap[nodeId];
+      if (!clickedSpec) return;
+
+      if (
+        ignoreRoots.includes(nodeId) ||
+        uniSolvedSteps.includes(nodeId) ||
+        cfg.convergeIds.includes(nodeId)
+      ) {
+        return;
+      }
+
+      if (nodeId === expectedNodeId) {
+        const nextSolved = [...uniSolvedSteps, nodeId];
+        setUniSolvedSteps(nextSolved);
+        setUniWrongHint(null);
+        setUniWrongFlashId(null);
+
+        if (nextSolved.length >= activeUniQuiz.targetPath.length) {
+          setSelectedByView((prev) => ({ ...prev, uni_tree: nodeId }));
+          setUniAttemptedCount((c) => c + 1);
+          if (!uniHadMistake) {
+            setUniFirstTryCount((c) => c + 1);
+            setUniStreak((s) => s + 1);
+          } else {
+            setUniStreak(0);
+          }
+          showToast('🎉 两关全对！流病设计 → 统计方法 → 双关把关闭环已点亮');
+        } else {
+          setExpandedByView((prev) => ({
+            ...prev,
+            uni_tree: { ...prev.uni_tree, [nodeId]: true },
+          }));
+        }
+        setFitTrigger((v) => v + 1);
+      } else {
+        setUniHadMistake(true);
+        setUniWrongFlashId(nodeId);
+        window.setTimeout(() => setUniWrongFlashId(null), 500);
+
+        const hint =
+          activeUniQuiz.wrongHints[nodeId] ||
+          (clickedSpec.parentId !== expectedParentId
+            ? `请先在当前蓝框候选层级（${cfg.nodeMap[expectedParentId ?? '']?.title ?? '当前层级'} 的子节点）中做选择！`
+            : activeUniQuiz.defaultWrongHint);
+        setUniWrongHint(hint);
+      }
+    },
+    [activeUniQuiz, showToast, uniHadMistake, uniQuizCompleted, uniSolvedSteps]
+  );
+
   // Active tree config when on a canvas view
   const activeTreeId: TreeViewId | null = isTreeView(activeView) ? activeView : null;
   const activeTreeCfg = activeTreeId ? TREE_CONFIGS[activeTreeId] : null;
@@ -988,7 +1194,9 @@ export default function App() {
     discipline === 'epi' &&
     epiQuizKind === 'path' &&
     activeView === activeEpiQuiz.targetView;
-  const isActiveCanvasQuiz = isStatsQuizCanvas || isEpiPathQuizCanvas;
+  const isUniQuizCanvas =
+    quizMode && discipline === 'unified' && activeView === 'uni_tree';
+  const isActiveCanvasQuiz = isStatsQuizCanvas || isEpiPathQuizCanvas || isUniQuizCanvas;
 
   const highlightNodeIds = useMemo(() => {
     if (isStatsQuizCanvas) {
@@ -1017,19 +1225,32 @@ export default function App() {
             : ['es_entry'];
       return new Set<string>([...prefix, ...epiSolvedSteps]);
     }
+    if (isUniQuizCanvas) {
+      const cfg = TREE_CONFIGS.uni_tree;
+      if (uniQuizCompleted) {
+        const leaf = activeUniQuiz.targetPath[activeUniQuiz.targetPath.length - 1];
+        return computeCausalPath(leaf, cfg.nodeMap, cfg.convergeIds);
+      }
+      if (uniSolvedSteps.length === 0) return new Set<string>();
+      return new Set<string>(['ut_entry', 'ut_epi_stage', ...uniSolvedSteps]);
+    }
     if (!activeTreeCfg || !curSelectedId) return new Set<string>();
     return computeCausalPath(curSelectedId, activeTreeCfg.nodeMap, activeTreeCfg.convergeIds);
   }, [
     activeEpiQuiz,
     activeQuiz,
     activeTreeCfg,
+    activeUniQuiz,
     curSelectedId,
     epiQuizCompleted,
     epiSolvedSteps,
     isEpiPathQuizCanvas,
     isStatsQuizCanvas,
+    isUniQuizCanvas,
     quizCompleted,
     quizSolvedSteps,
+    uniQuizCompleted,
+    uniSolvedSteps,
   ]);
 
   const syllabusDimIds = useMemo(() => {
@@ -1053,16 +1274,25 @@ export default function App() {
       const nextTargetId = activeEpiQuiz.targetPath[epiSolvedSteps.length];
       return cfg.nodeMap[nextTargetId]?.parentId ?? null;
     }
+    if (isUniQuizCanvas && !uniQuizCompleted) {
+      const cfg = TREE_CONFIGS.uni_tree;
+      const nextTargetId = activeUniQuiz.targetPath[uniSolvedSteps.length];
+      return cfg.nodeMap[nextTargetId]?.parentId ?? null;
+    }
     return null;
   }, [
     activeEpiQuiz,
     activeQuiz,
+    activeUniQuiz,
     epiQuizCompleted,
     epiSolvedSteps,
     isEpiPathQuizCanvas,
     isStatsQuizCanvas,
+    isUniQuizCanvas,
     quizCompleted,
     quizSolvedSteps,
+    uniQuizCompleted,
+    uniSolvedSteps,
   ]);
 
   const { rfNodes, rfEdges } = useMemo(() => {
@@ -1078,9 +1308,19 @@ export default function App() {
       searchHitId: searchHitNodeId,
       convergenceProfile: activeConvergenceProfile,
       quizMode: isActiveCanvasQuiz,
-      quizSolvedIds: new Set(isEpiPathQuizCanvas ? epiSolvedSteps : quizSolvedSteps),
+      quizSolvedIds: new Set(
+        isUniQuizCanvas
+          ? uniSolvedSteps
+          : isEpiPathQuizCanvas
+            ? epiSolvedSteps
+            : quizSolvedSteps
+      ),
       quizNextParentId,
-      quizWrongNodeId: isEpiPathQuizCanvas ? epiWrongFlashId : quizWrongFlashId,
+      quizWrongNodeId: isUniQuizCanvas
+        ? uniWrongFlashId
+        : isEpiPathQuizCanvas
+          ? epiWrongFlashId
+          : quizWrongFlashId,
     });
   }, [
     activeConvergenceProfile,
@@ -1092,11 +1332,14 @@ export default function App() {
     highlightNodeIds,
     isActiveCanvasQuiz,
     isEpiPathQuizCanvas,
+    isUniQuizCanvas,
     quizNextParentId,
     quizSolvedSteps,
     quizWrongFlashId,
     searchHitNodeId,
     syllabusDimIds,
+    uniSolvedSteps,
+    uniWrongFlashId,
   ]);
 
   const handleToggleExpand = useCallback(
@@ -1121,6 +1364,19 @@ export default function App() {
             else if (nodeId === 'ed_exp') next = collapseSubtree('ed_obs', map, next);
             else if (nodeId === 'ed_cohort') next = collapseSubtree('ed_cc', map, next);
             else if (nodeId === 'ed_cc') next = collapseSubtree('ed_cohort', map, next);
+          } else if (activeTreeId === 'uni_tree') {
+            const utCats = [
+              'ut_desc_design',
+              'ut_cohort_design',
+              'ut_cc_design',
+              'ut_rct_design',
+              'ut_screen_design',
+            ];
+            if (utCats.includes(nodeId)) {
+              for (const other of utCats) {
+                if (other !== nodeId) next = collapseSubtree(other, map, next);
+              }
+            }
           }
         }
         return { ...allPrev, [activeTreeId]: next };
@@ -1161,6 +1417,10 @@ export default function App() {
         handleEpiQuizNodeClick(nodeId);
         return;
       }
+      if (isUniQuizCanvas) {
+        handleUnifiedQuizNodeClick(nodeId);
+        return;
+      }
       if (!activeTreeId || !activeTreeCfg) return;
       const spec = activeTreeCfg.nodeMap[nodeId];
       if (!spec) return;
@@ -1176,8 +1436,10 @@ export default function App() {
       activeTreeId,
       handleEpiQuizNodeClick,
       handleStatsQuizNodeClick,
+      handleUnifiedQuizNodeClick,
       isEpiPathQuizCanvas,
       isStatsQuizCanvas,
+      isUniQuizCanvas,
       showToast,
     ]
   );
@@ -1324,6 +1586,8 @@ export default function App() {
         onOpenValidator={() =>
           discipline === 'epi' ? setEpiValidatorOpen(true) : setValidatorOpen(true)
         }
+        onOpenStatsValidator={() => setValidatorOpen(true)}
+        onOpenEpiValidator={() => setEpiValidatorOpen(true)}
         onOpenPowerSim={() =>
           discipline === 'epi' ? openEpiSimulator() : openStatsSimulator()
         }
@@ -1464,6 +1728,33 @@ export default function App() {
         />
       )}
 
+      {quizMode && discipline === 'unified' && (
+        <UnifiedBlindQuizBar
+          question={activeUniQuiz}
+          questionIndex={safeUniQuizIdx}
+          totalQuestions={UNIFIED_QUIZ_BANK.length}
+          solvedSteps={uniSolvedSteps}
+          isCompleted={uniQuizCompleted}
+          wrongFeedback={uniWrongHint}
+          firstTryCorrect={uniFirstTryCount}
+          attempted={uniAttemptedCount}
+          streak={uniStreak}
+          onNext={() =>
+            startUnifiedQuizQuestion((safeUniQuizIdx + 1) % UNIFIED_QUIZ_BANK.length)
+          }
+          onRandom={() => {
+            let next = Math.floor(Math.random() * UNIFIED_QUIZ_BANK.length);
+            if (next === safeUniQuizIdx && UNIFIED_QUIZ_BANK.length > 1) {
+              next = (next + 1) % UNIFIED_QUIZ_BANK.length;
+            }
+            startUnifiedQuizQuestion(next);
+          }}
+          onExit={handleToggleQuiz}
+          onOpenStatsPreset={(p) => handleOpenValidatorPreset(p)}
+          onOpenEpiPreset={(p) => handleOpenEpiValidatorPreset(p)}
+        />
+      )}
+
       {/* Main Stage */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
         <main className="flex-1 min-w-0 h-full relative">
@@ -1478,6 +1769,22 @@ export default function App() {
               onJumpToNode={handleJumpToNode}
               onOpenConfoundingSim={() => openEpiSimulator('confounding')}
               onOpenScreeningSim={() => openEpiSimulator('screening_roc')}
+              onOpenUnifiedBridge={() => handleChangeDiscipline('unified', 'uni_bridge')}
+            />
+          ) : activeView === 'uni_bridge' ? (
+            <UnifiedBridgeWorkbench
+              maskMode={maskMode}
+              onJumpToNode={handleJumpToNode}
+              onSwitchUnifiedView={(v) => handleChangeView(v)}
+              onOpenStatsValidator={(p) => handleOpenValidatorPreset(p)}
+              onOpenEpiValidator={(p) => handleOpenEpiValidatorPreset(p)}
+            />
+          ) : activeView === 'uni_cases' ? (
+            <UnifiedCasesWorkbench
+              maskMode={maskMode}
+              onJumpToNode={handleJumpToNode}
+              onOpenStatsPreset={(p) => handleOpenValidatorPreset(p)}
+              onOpenEpiPreset={(p) => handleOpenEpiValidatorPreset(p)}
             />
           ) : (
             <DecisionCanvas
