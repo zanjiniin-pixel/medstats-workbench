@@ -88,7 +88,8 @@ export const UNIFIED_AUX_TOPICS: Record<string, AuxTopic> = {
     detail: {
       principle:
         '样本量估算就是把统计学“假设检验两类错误控制”前置到流行病学“研究启动之前”：样本太小导致检验效能 1 - β 不足（真差异检不出来，犯 II 类错误）；样本过大浪费资源且违背伦理。',
-      caliber: '打通医学统计学第 5 章【熟悉】I/II 类错误与检验效能 + 流行病学第 4/5/6/7/8 章样本量影响因素。',
+      caliber:
+        '打通医学统计学第 5 章【熟悉】I/II 类错误与检验效能 + 流行病学第 4/5/6/7 章样本量估计（注：流病各章样本量估计本身在 2022 大纲中均为【了解】）。',
       trap: '单侧检验比双侧检验所需样本量小（Z_(0.05,单) = 1.645 < Z_(0.05,双) = 1.96），但单侧必须有充分专业依据，不可为了凑显著性临时改单侧！',
       formulas: [
         {
@@ -249,7 +250,8 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
     detail: {
       principle:
         '医学统计学第 4 章学的“率、构成比、相对比、标化率”与第 5 章“总体均数/总体率 95%CI”，在流行病学里就是第 2 章疾病频率测量与第 4 章现况抽样调查的直接工具！',
-      caliber: '打通模拟试题第 1/2 题（SPSS Explore 偏态选 M/Q）、第 4 题（合计率防坑）、第 13 题（分层抽样误差最小）与 P4 第 3 题（肺结核发病率）。',
+      caliber:
+        '打通模拟试题第 1/2 题（SPSS Explore 偏态选 M/Q）、第 4 题（合计率防坑）、第 13 题（分层抽样误差最小）与 P4 第 3 题（肺结核发病率）。注：现况研究与总体均数 95%CI 属【掌握】，总体率 π 的 95%CI 属统计学考纲外【了解】拓展。',
       trap: '抽样调查中“样本量公式 n = z²p(1-p)/d²”其实正是总体率置信区间半宽 d = z·√[p(1-p)/n] 移项变形得到的——两门课本就是同一个公式！',
     },
   },
@@ -304,7 +306,7 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
       statTitle: '独立四格表 χ² 与 Katz 精确 RR 95%CI',
       statTex: String.raw`RR = \frac{a/n_1}{c/n_0},\quad \ln RR \pm 1.96\sqrt{\frac{1}{a}-\frac{1}{n_1}+\frac{1}{c}-\frac{1}{n_0}}`,
       dfLabel: 'ν = 1（按 n 与 T_min 选直接/Yates/Fisher）；RR 的 95%CI 不含 1 ⇔ P < 0.05',
-      dfNote: '高胆固醇冠心病队列：χ² = 22.41 (P < 0.001)，RR = 3.41 (95%CI: 1.98~5.90)，AR = 8.51%，AR% = 70.7%。',
+      dfNote: '高胆固醇冠心病队列：χ² = 22.49 (P < 0.001)，RR = 3.41 (95%CI: 1.98~5.89)，AR = 8.50%，AR% = 70.7%。',
       pvalueTableGuide: '最需防【失访偏倚】（属选择偏倚，要求失访率 ≤ 10%）与混杂偏倚；优点是前瞻收集暴露【无回忆偏倚】。',
       pvalueSpssGuide: '基线两暴露组年龄/血压均衡性检验先用统计学两独立 t 检验；多因素控混杂升级为 Cox 回归或 Logistic 回归。',
       conclusionReject: '统计关：χ² 显著且 RR 95%CI 不含 1（排除抽样误差）；流病关：失访 < 10% 且混杂受控。',
@@ -734,7 +736,8 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
     detail: {
       principle:
         '当 RCT 或疫苗现场试验的结局为“治愈/未愈”或“发病/未发”时，统计学第 8 章提供组间率比较的 χ² / Fisher 检验，流行病学第 7 章提供 PR (RRR)、IE、ARR、NNT 来回答“到底多有效、值不值得临床/人群推广”。',
-      caliber: '流病第 7 章【掌握】疗效指标 + 统计学第 8 章【掌握】四格表检验。',
+      caliber:
+        '流病第 7 章临床试验【掌握】+ 统计学第 8 章四格表检验【掌握】（注：现场疫苗试验类型本身在 2022 大纲第 7 章中属【了解】）。',
       trap: '临床决策不能只看相对降幅 RRR（例如事件率从 0.2% 降到 0.1%，RRR 高达 50%，但 ARR 仅 0.1%，NNT 高达 1,000 人！），必须同步看 ARR 与 NNT！',
     },
   },
@@ -842,7 +845,7 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
     id: 'ut_gate_epi',
     role: 'converge',
     theme: 'converge',
-    level: 'master',
+    level: 'familiar',
     parentId: 'ut_gate_stats',
     edgeLabel: '统计显著后，再查偏倚',
     convergeSlot: 1,
@@ -853,7 +856,8 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
     detail: {
       principle:
         '流行病学把关的核心在于审视研究内部真实性：对象选得对不对（选择偏倚）？测量有没有盲法与标准（信息偏倚）？有没有第三因素分布不均（混杂偏倚，可尝试分层 MH 或回归补救）？',
-      caliber: '流行病学第 4/5/6/7/8 章全部偏倚与质量控制汇聚于此关。',
+      caliber:
+        '流行病学第 7 章 RCT 偏倚控制为【熟悉】、第 4/5/6/8 章偏倚控制为【了解】；本汇流关综合标为【熟悉】，与流行病学研究设计树保持一致。',
       trap: '如果第一关 P < 0.0001 但第二关发现严重 Berkson 入院率偏倚或混杂偏倚未控制，整个结论必须推翻或重做分层调整！',
     },
   },

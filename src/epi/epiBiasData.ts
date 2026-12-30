@@ -164,7 +164,7 @@ export const BIAS_MATRIX: BiasMatrixItem[] = [
     enName: 'Ecological Fallacy',
     category: 'confounding',
     categoryLabel: '推论/混杂偏倚',
-    level: 'familiar',
+    level: 'know',
     proneDesigns: ['生态学研究（群体为单位）'],
     stemKeywords: ['以群体为单位', '地区平均消费量', '推论到个体', '缺乏个体联合分布'],
     mechanism:

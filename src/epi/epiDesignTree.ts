@@ -200,7 +200,7 @@ export const EPI_DESIGN_NODES: TreeNodeSpec[] = [
     id: 'ed_ecological',
     role: 'method',
     theme: 'est',
-    level: 'familiar',
+    level: 'know',
     parentId: 'ed_desc',
     edgeLabel: '群体为单位（地区/时间）',
     conditionTag: '第4章 · 群体水平相关研究',

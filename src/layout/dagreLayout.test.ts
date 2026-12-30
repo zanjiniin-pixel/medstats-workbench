@@ -466,6 +466,12 @@ describe('Vertical diamond DAG layout & 2022 syllabus invariants', () => {
 
     expect(UNIFIED_TREE_NODES).toHaveLength(19);
     expect(UNIFIED_TERMINAL_IDS).toHaveLength(9);
+    // Regression locks for 2022 official syllabus alignment
+    expect(EPI_DESIGN_NODE_MAP.ed_ecological.level).toBe('know');
+    expect(BIAS_MATRIX.find((b) => b.id === 'bias_ecological')?.level).toBe('know');
+    expect(UNIFIED_TREE_NODE_MAP.ut_gate_epi.level).toBe('familiar');
+    expect(UNIFIED_AUX_TOPICS.uni_aux_ci_vs_p.level).toBe('familiar');
+    expect(BRIDGE_CONCEPT_CARDS.find((c) => c.id === 'br_ci_zero_vs_one')?.level).toBe('familiar');
 
     // 1. Syllabus levels, aux badges, dual cross-links, and dual presets on every unified node
     for (const n of UNIFIED_TREE_NODES) {

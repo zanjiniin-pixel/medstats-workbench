@@ -1594,10 +1594,10 @@ export default function App() {
         onOpenHelp={() => setHelpOpen(true)}
       />
 
-      {/* Slim Quick Deduction Chips Bar (Works across all 5 vertical diamond trees!) */}
+      {/* Slim Quick Deduction Chips Bar (Single swipeable row on phone/tablet; wraps cleanly on xl+ desktop!) */}
       {activeTreeCfg && !quizMode && (
-        <div className="relative z-20 bg-white/90 border-b border-slate-200 px-3 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto slim-scroll shrink-0">
-          <span className="text-[11px] font-extrabold text-slate-500 whitespace-nowrap shrink-0">
+        <div className="relative z-20 bg-white/90 border-b border-slate-200 px-3 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto xl:flex-wrap xl:overflow-x-visible slim-scroll shrink-0">
+          <span className="text-[10.5px] font-extrabold text-slate-500 whitespace-nowrap shrink-0">
             {activeTreeCfg.quickBarLabel}
           </span>
           {activeTreeCfg.terminalIds.map((id) => {
@@ -1612,7 +1612,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => jumpToQuickLeaf(id)}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
+                className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap transition-all shrink-0 ${
                   active
                     ? 'bg-[#B91C3A] text-white border-[#B91C3A] shadow-xs'
                     : sp.theme === 'quant'

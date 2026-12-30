@@ -14,10 +14,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
       onClick={onClose}
     >
       <div
-        className="bg-white w-full max-w-[540px] rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+        className="bg-white w-full max-w-[540px] max-h-[88dvh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3.5 bg-[#0F233C] text-white flex items-center justify-between">
+        <div className="px-5 py-3.5 bg-[#0F233C] text-white flex items-center justify-between shrink-0">
           <h2 className="text-[15px] font-extrabold">❓ 工作台操作与快捷键指南</h2>
           <button
             type="button"
@@ -28,7 +28,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 text-[13px] leading-relaxed text-slate-700 space-y-2.5">
+        <div className="flex-1 overflow-y-auto p-5 text-[13px] leading-relaxed text-slate-700 space-y-2.5">
           <ul className="list-disc pl-5 space-y-1.5">
             <li>
               <b>三标签一键切换（流统统一）</b>：顶部胶囊随时切换「医学统计学（第 5/6/8 章：假设检验 / 参数估计 / CI⇄检验对照）」「流行病学（第 1~8 章：研究设计 / 疾病频率 / 筛检评价 / 偏倚诊断矩阵）」与「<b>流统统一</b>（全链路融合树 / 双误差与桥梁 / 6 大一条龙实战案例）」；支持 <code>?subject=stats</code> / <code>?subject=epi</code> / <code>?subject=unified</code> 直达书签并自动记忆上次状态，全部【掌握 / 熟悉 / 了解】徽章严格对齐 2022 版《医学统计学与流行病学》教学大纲。

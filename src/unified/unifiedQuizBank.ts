@@ -70,8 +70,8 @@ export const UNIFIED_QUIZ_BANK: UnifiedQuizQuestion[] = [
     },
     defaultWrongHint: '抓住“基线无病 → 按自然暴露分组 → 随访 6 年算新发与 RR”！',
     successRubric: [
-      '① 流行病学：由因及果前瞻追踪 → 队列研究（算累积发病率 CI、RR = 3.41 判病因强度、AR = 8.51% 判公卫意义）。',
-      '② 医学统计学：两组独立二分类发病结局 → 独立四格表 χ² 检验（χ² = 22.41, P < 0.001）+ Katz 95%CI（不含 1）。',
+      '① 流行病学：由因及果前瞻追踪 → 队列研究（算累积发病率 CI、RR = 3.41 判病因强度、AR = 8.50% 判公卫意义）。',
+      '② 医学统计学：两组独立二分类发病结局 → 独立四格表 χ² 检验（χ² = 22.49, P < 0.001）+ Katz 95%CI（1.98~5.89，不含 1）。',
     ],
     statsPreset: 'chi_std',
     epiPreset: 'cohort_chol_chd',

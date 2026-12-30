@@ -190,7 +190,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
               key={id}
               type="button"
               onClick={() => onChangeView(id)}
-              className={`rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-[11.5px] font-bold transition-all whitespace-nowrap ${
+              className={`rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-[11.5px] font-bold whitespace-nowrap ${
                 activeView === id
                   ? discipline === 'epi'
                     ? 'bg-[#0D7A6F] text-white shadow-xs'
@@ -210,9 +210,9 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
           <button
             type="button"
             onClick={onToggleQuiz}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-extrabold transition-all whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-extrabold whitespace-nowrap ${
               quizMode
-                ? 'bg-rose-700 text-white border-rose-700 shadow-sm'
+                ? 'bg-rose-700 !text-white border-rose-700 shadow-sm hover:bg-rose-800'
                 : discipline === 'unified'
                   ? 'bg-indigo-50 text-indigo-900 border-indigo-300 hover:bg-indigo-100'
                   : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
@@ -441,10 +441,10 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             }}
             placeholder={
               discipline === 'epi'
-                ? '搜 (/): OR / RR / 领先时间 / 串联 / Berkson...'
+                ? '搜 (/): OR / RR / 领先时间 / 串联'
                 : discipline === 'unified'
-                  ? '搜 (/): 双误差 / McNemar / OR / RR / NNT / 标化...'
-                  : '搜 (/): Yates / Kappa / Levene / OR / RR...'
+                  ? '搜 (/): 双误差 / McNemar / OR / RR'
+                  : '搜 (/): Yates / Kappa / Levene / OR'
             }
             className="outline-none text-[11.5px] text-slate-800 bg-transparent w-full sm:w-56"
           />

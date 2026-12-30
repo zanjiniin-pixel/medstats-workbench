@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 
 interface MathTexProps {
   tex: string;
   display?: boolean;
   masked?: boolean;
+  fitToWidth?: boolean;
   className?: string;
 }
 
@@ -12,9 +13,14 @@ export const MathTex: React.FC<MathTexProps> = ({
   tex,
   display = false,
   masked = false,
+  fitToWidth = false,
   className = '',
 }) => {
   const [revealed, setRevealed] = useState(false);
+  const outerRef = useRef<HTMLSpanElement | null>(null);
+  const innerRef = useRef<HTMLSpanElement | null>(null);
+  const [scale, setScale] = useState(1);
+  const [fittedHeight, setFittedHeight] = useState<number | undefined>(undefined);
 
   const html = useMemo(() => {
     try {
@@ -28,13 +34,86 @@ export const MathTex: React.FC<MathTexProps> = ({
     }
   }, [tex, display]);
 
+  useLayoutEffect(() => {
+    if (!fitToWidth || !display) {
+      setScale(1);
+      setFittedHeight(undefined);
+      return;
+    }
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+
+    const measure = () => {
+      const availW = outer.clientWidth;
+      const contentW = inner.scrollWidth;
+      const contentH = inner.offsetHeight;
+      if (availW <= 0 || contentW <= 0) return;
+      if (contentW > availW) {
+        const nextScale = Math.max(0.56, Math.min(1, (availW - 2) / contentW));
+        setScale(nextScale);
+        setFittedHeight(Math.ceil(contentH * nextScale + 4));
+      } else {
+        setScale(1);
+        setFittedHeight(undefined);
+      }
+    };
+
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(outer);
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measure();
+      });
+    }
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+    };
+  }, [fitToWidth, display, html]);
+
   const maskClass = masked
     ? `mask-blur-box ${revealed ? 'is-revealed' : ''}`
     : '';
 
+  if (fitToWidth && display) {
+    return (
+      <span
+        ref={outerRef}
+        className={`relative block w-full text-center overflow-hidden ${maskClass} ${className}`}
+        style={fittedHeight ? { height: `${fittedHeight}px` } : undefined}
+        title={masked ? (revealed ? '点击重新遮罩' : '悬停或点击揭晓公式') : undefined}
+        onClick={(e) => {
+          if (!masked) return;
+          e.stopPropagation();
+          setRevealed((v) => !v);
+        }}
+      >
+        <span
+          ref={innerRef}
+          className="inline-block whitespace-nowrap"
+          style={
+            scale < 1
+              ? {
+                  position: 'absolute',
+                  left: '50%',
+                  top: 0,
+                  transform: `translateX(-50%) scale(${scale})`,
+                  transformOrigin: 'top center',
+                }
+              : undefined
+          }
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </span>
+    );
+  }
+
   return (
     <span
-      className={`${display ? 'block text-center overflow-x-auto py-0.5' : 'inline-block'} ${maskClass} ${className}`}
+      className={`${display ? 'block text-center overflow-x-auto overflow-y-hidden py-1' : 'inline-block'} ${maskClass} ${className}`}
       title={masked ? (revealed ? '点击重新遮罩' : '悬停或点击揭晓公式') : undefined}
       onClick={(e) => {
         if (!masked) return;

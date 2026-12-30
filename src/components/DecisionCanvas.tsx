@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Background,
   BackgroundVariant,
+  BaseEdge,
   Controls,
+  EdgeLabelRenderer,
+  getSmoothStepPath,
   Handle,
   MiniMap,
   PanOnScrollMode,
@@ -10,6 +13,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  type EdgeProps,
   type NodeProps,
 } from '@xyflow/react';
 import {
@@ -225,7 +229,7 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
             )}
             {spec.conditionTag && (
               <span
-                className={`truncate rounded px-1.5 py-0.5 text-[10.5px] font-bold ${theme.condBg}`}
+                className={`rounded px-1.5 py-0.5 text-[10.5px] font-bold leading-snug ${theme.condBg}`}
               >
                 <RichMathText text={spec.conditionTag} />
               </span>
@@ -248,10 +252,10 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
           </div>
         )}
 
-        {/* Concise KaTeX formula well (hidden or masked cleanly) */}
+        {/* Concise KaTeX formula well (auto-scaled, zero scrollbars) */}
         {spec.formulaTex && !cb?.quizMode && (
           <div className="mt-2 rounded-lg border border-slate-200/90 bg-slate-50/90 px-2 py-1.5 dag-katex text-slate-900">
-            <MathTex tex={spec.formulaTex} display masked={cb?.maskMode} />
+            <MathTex tex={spec.formulaTex} display fitToWidth masked={cb?.maskMode} />
           </div>
         )}
 
@@ -391,10 +395,10 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
         }`}
       >
         <div className="min-w-0">
-          <div className="text-[10px] font-semibold opacity-80">
+          <div className="text-[10px] font-semibold opacity-85 leading-snug">
             {spec.conditionTag ? <RichMathText text={spec.conditionTag} /> : null}
           </div>
-          <div className="text-[13.5px] font-extrabold leading-tight truncate">
+          <div className="text-[13.5px] font-extrabold leading-snug">
             <RichMathText text={spec.title} />
           </div>
         </div>
@@ -415,11 +419,11 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
       <div className="px-3.5 py-2.5 text-[11.5px] leading-relaxed text-slate-700">
         {isStatNode && prof && (
           <>
-            <div className="text-[11px] font-bold text-slate-600 mb-1 truncate">
+            <div className="text-[11px] font-bold text-slate-600 mb-1 leading-snug">
               当前路径：<RichMathText text={prof.pathName} />
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dag-katex text-slate-900">
-              <MathTex tex={prof.statTex} display masked={cb?.maskMode} />
+              <MathTex tex={prof.statTex} display fitToWidth masked={cb?.maskMode} />
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[11px] font-bold text-[#2B4EC7]">
@@ -563,9 +567,90 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
   );
 };
 
+const LabeledSmoothStepEdge: React.FC<EdgeProps> = ({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+  style,
+  markerEnd,
+  label,
+  data,
+}) => {
+  const ed = (data ?? {}) as {
+    isConverge?: boolean;
+    isContrast?: boolean;
+    inPath?: boolean;
+    hasHighlight?: boolean;
+    label?: string;
+  };
+  const [edgePath, midX, midY] = getSmoothStepPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    borderRadius: 10,
+  });
+
+  const text = (ed.label ?? (typeof label === 'string' ? label : '')) || '';
+
+  // Place tree edge labels on each child's OWN vertical incoming arrow segment
+  // (avoids all sibling busbar crossings & sibling label collisions!).
+  // Place convergence edge labels cleanly right below the source node.
+  const dy = targetY - sourceY;
+  let lx = midX;
+  let ly = midY;
+  if (text) {
+    if (ed.isConverge) {
+      lx = sourceX;
+      ly = sourceY + Math.min(34, Math.max(22, dy * 0.25));
+    } else if (dy > 58 && Math.abs(targetX - sourceX) > 24) {
+      lx = targetX;
+      ly = targetY - 30;
+    } else if (dy > 52) {
+      lx = (sourceX + targetX) / 2;
+      ly = (sourceY + targetY) / 2;
+    }
+  }
+
+  return (
+    <>
+      <BaseEdge id={id} path={edgePath} markerEnd={markerEnd} style={style} />
+      {text && (
+        <EdgeLabelRenderer>
+          <div
+            style={{
+              position: 'absolute',
+              transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`,
+              pointerEvents: 'none',
+              opacity: ed.hasHighlight && !ed.inPath ? 0.35 : 1,
+            }}
+            className={`nodrag nopan rounded-md border px-2 py-0.5 text-[11px] font-bold leading-tight whitespace-nowrap shadow-xs ${
+              ed.inPath
+                ? 'bg-rose-50 text-rose-800 border-rose-300'
+                : 'bg-white/95 text-slate-700 border-slate-300'
+            }`}
+          >
+            {text}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+};
+
 const NODE_TYPES = {
   decisionNode: DecisionNodeComponent,
   convergeNode: ConvergeNodeComponent,
+};
+
+const EDGE_TYPES = {
+  labeledSmoothStep: LabeledSmoothStepEdge,
 };
 
 interface InnerCanvasProps {
@@ -581,8 +666,13 @@ interface InnerCanvasProps {
   onPaneClick: () => void;
 }
 
-const MIN_ZOOM = 0.22;
+const MIN_ZOOM = 0.12;
 const MAX_ZOOM = 2.2;
+const FIT_VIEW_OPTIONS = {
+  padding: 0.1,
+  minZoom: MIN_ZOOM,
+  maxZoom: 1.0,
+} as const;
 
 const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   nodes,
@@ -602,21 +692,49 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const suppressNodeClickRef = useRef<boolean>(false);
   const lastFitTriggerRef = useRef<number>(0);
+  const lastWidthRef = useRef<number>(0);
 
   useEffect(() => {
     if (fitTrigger === lastFitTriggerRef.current) return;
     lastFitTriggerRef.current = fitTrigger;
-    const isInitial = fitTrigger === 1;
+    const isInitial = fitTrigger <= 1;
+    let rafId = 0;
     const timer = window.setTimeout(() => {
-      fitView({
-        padding: 0.14,
-        duration: isInitial ? 180 : 300,
-        maxZoom: 1.02,
-        minZoom: 0.25,
+      rafId = window.requestAnimationFrame(() => {
+        fitView({
+          ...FIT_VIEW_OPTIONS,
+          duration: isInitial ? 120 : 260,
+        });
       });
-    }, isInitial ? 60 : 45);
-    return () => window.clearTimeout(timer);
+    }, isInitial ? 100 : 120);
+    return () => {
+      window.clearTimeout(timer);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [fitTrigger, fitView]);
+
+  // Re-fit smoothly on phone/tablet orientation or container width change
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    lastWidthRef.current = el.clientWidth;
+    let timer = 0;
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      if (w > 0 && Math.abs(w - lastWidthRef.current) > 40) {
+        lastWidthRef.current = w;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          fitView({ ...FIT_VIEW_OPTIONS, duration: 180 });
+        }, 120);
+      }
+    });
+    ro.observe(el);
+    return () => {
+      window.clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [fitView]);
 
   useEffect(() => {
     if (!focusNodeId || focusNonce === 0) return;
@@ -787,6 +905,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         onNodeClick={(_event, node) => {
           if (suppressNodeClickRef.current) {
             suppressNodeClickRef.current = false;
@@ -806,6 +925,8 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
         elementsSelectable={false}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
+        fitView
+        fitViewOptions={FIT_VIEW_OPTIONS}
         panOnDrag={true}
         panOnScroll={isPanScroll}
         panOnScrollMode={PanOnScrollMode.Free}

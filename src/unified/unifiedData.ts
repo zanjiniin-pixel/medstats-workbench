@@ -71,7 +71,7 @@ export const BRIDGE_CONCEPT_CARDS: BridgeConceptCard[] = [
   {
     id: 'br_ci_zero_vs_one',
     badge: '桥梁 2 · 等价判据升级',
-    level: 'master',
+    level: 'familiar',
     title: '差值 95%CI 看含不含 0 ⇄ 比值 RR / OR 95%CI 看含不含 1',
     statsSide: '统计学第 5 章：均数差 (μ₁ - μ₂) 或率差 (π₁ - π₂) 零效应是 0，95%CI 不含 0 ⇔ 双侧 P < 0.05。',
     epiSide: '流行病学第 5/6 章：相对危险度 RR 与比值比 OR 是比值型指标，零效应是 1，95%CI 不含 1 ⇔ χ² 检验 P < 0.05！',
@@ -179,7 +179,7 @@ export const UNIFIED_CASE_STUDIES: UnifiedCaseStudy[] = [
         phaseTag: 'Step 3 · 统计选检验与 95%CI',
         title: 'b + c = 32 < 40 → 配对 McNemar 校正 χ² 检验',
         content:
-          '因资料呈 1:1 配对且不一致对子总数 b + c = 32 < 40，选用医学统计学第 8 章【配对四格表校正公式】：χ² = (|6 - 26| - 1)² / 32 = 11.28（ν = 1，P < 0.001；精确二项分布 P = 0.0005）；Miettinen 95%CI = 1.97 ~ 9.52（不含 1）。',
+          '因资料呈 1:1 配对且不一致对子总数 b + c = 32 < 40，选用医学统计学第 8 章【配对四格表校正公式】：χ² = (|6 - 26| - 1)² / 32 = 11.28（ν = 1，P < 0.001；精确二项分布 P = 0.0005）；Miettinen 法 95%CI = 1.92 ~ 9.77（不含 1；Woolf 法 1.78 ~ 10.52）。',
         formulaTex: String.raw`\chi^2_{\text{校正}} = \frac{(|6 - 26| - 1)^2}{6 + 26} = 11.28,\quad P < 0.001`,
       },
       {
@@ -216,8 +216,8 @@ export const UNIFIED_CASE_STUDIES: UnifiedCaseStudy[] = [
         phaseTag: 'Step 2 · 统计粗分析与齐性检验',
         title: '独立四格表 χ² + Woolf 齐性检验判交互',
         content:
-          '粗分析独立四格表 χ² = 61.88（P < 0.001），粗 cOR = 4.35（95%CI: 3.02 ~ 6.27）。分层后不吸烟层 OR₁ = 4.51、吸烟层 OR₂ = 3.70；Woolf 齐性检验 P = 0.65 ≥ 0.05 → 各层同质，无明显交互作用，允许合并！',
-        formulaTex: String.raw`cOR = 4.35,\quad OR_1 = 4.51,\quad OR_2 = 3.70\;\;(\text{Woolf }P = 0.65)`,
+          '粗分析独立四格表 χ² = 61.88（P < 0.001），粗 cOR = 4.35（95%CI: 3.02 ~ 6.27）。分层后不吸烟层 OR₁ = 4.51、吸烟层 OR₂ = 3.70；Woolf 齐性检验 Q = 0.24，P = 0.62 ≥ 0.05 → 各层同质，无明显交互作用，允许合并！',
+        formulaTex: String.raw`cOR = 4.35,\quad OR_1 = 4.51,\quad OR_2 = 3.70\;\;(\text{Woolf }P = 0.62)`,
       },
       {
         phase: 'epi_metric',
@@ -306,15 +306,15 @@ export const UNIFIED_CASE_STUDIES: UnifiedCaseStudy[] = [
         phaseTag: 'Step 2 · 统计检验关联与趋势',
         title: '独立四格表 χ²（高 vs 低）+ R×C 趋势 χ²',
         content:
-          '高胆固醇组（51/424）对比低胆固醇组（16/454）：独立四格表 χ² = 22.41，P < 0.001；三组呈现清晰递增趋势，趋势检验高度显著。',
+          '高胆固醇组（51/424）对比低胆固醇组（16/454）：独立四格表 χ² = 22.49，P < 0.001；三组呈现清晰递增趋势，趋势检验高度显著。',
       },
       {
         phase: 'epi_metric',
         phaseTag: 'Step 3 · 流病算 RR 与 AR / AR%',
-        title: '高胆固醇组 RR = 3.41，AR = 8.51%，AR% = 70.7%',
+        title: '高胆固醇组 RR = 3.41，AR = 8.50%，AR% = 70.7%',
         content:
-          'Katz 精确 95%CI = 1.98 ~ 5.90（不含 1，强正关联）；暴露组中约 70.7% 的冠心病归因于高胆固醇，消除该暴露每 100 名高胆固醇男性 6 年可减少约 8.5 例冠心病。',
-        formulaTex: String.raw`RR = \frac{12.03\%}{3.52\%} = 3.41,\quad AR = 8.51\%,\quad AR\% = 70.7\%`,
+          'Katz 精确 95%CI = 1.98 ~ 5.89（不含 1，强正关联）；暴露组中约 70.7% 的冠心病归因于高胆固醇，消除该暴露每 100 名高胆固醇男性 6 年可减少约 8.5 例冠心病。',
+        formulaTex: String.raw`RR = \frac{12.03\%}{3.52\%} = 3.41,\quad AR = 8.50\%,\quad AR\% = 70.7\%`,
       },
       {
         phase: 'dual_conclusion',
@@ -358,8 +358,8 @@ export const UNIFIED_CASE_STUDIES: UnifiedCaseStudy[] = [
         phaseTag: 'Step 3 · 统计可靠性 Kappa（区别 McNemar）',
         title: '685 例重测表算一致率与 Kappa = 0.72',
         content:
-          '重测表 A=300, B=20, C=75, D=290：实际一致率 P_o = 590/685 = 86.13%，机遇一致率 P_e = 49.70% ⇒ Kappa = (0.8613 - 0.4970)/(1 - 0.4970) = 0.72（中、高一致性）。此处旨在评一致性故用 Kappa，不以 McNemar 替代。',
-        formulaTex: String.raw`\text{Kappa} = \frac{0.8613 - 0.4970}{1 - 0.4970} = 0.72`,
+          '重测表 A=300, B=20, C=75, D=290：实际一致率 P_o = 590/685 = 86.13%，机遇一致率 P_e = 49.69% ⇒ Kappa = (0.8613 - 0.4969)/(1 - 0.4969) = 0.72（中、高一致性）。此处旨在评一致性故用 Kappa，不以 McNemar 替代。',
+        formulaTex: String.raw`\text{Kappa} = \frac{0.8613 - 0.4969}{1 - 0.4969} = 0.72`,
       },
       {
         phase: 'dual_conclusion',

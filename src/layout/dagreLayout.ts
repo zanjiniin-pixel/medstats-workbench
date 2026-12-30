@@ -37,7 +37,7 @@ export interface LayoutConfig {
 function estimateNodeSize(spec: TreeNodeSpec, isConverge: boolean): { width: number; height: number } {
   if (isConverge) {
     if (spec.convergeSlot === 0 || spec.id === 'ht_stat' || spec.id === 'ci_calc') {
-      return { width: 490, height: 228 };
+      return { width: 530, height: 242 };
     }
     if (
       spec.convergeSlot === 1 ||
@@ -45,24 +45,24 @@ function estimateNodeSize(spec: TreeNodeSpec, isConverge: boolean): { width: num
       spec.id === 'ci_notes' ||
       spec.id === 'ci_interpret'
     ) {
-      return { width: 490, height: 242 };
+      return { width: 530, height: 254 };
     }
-    return { width: 490, height: 218 };
+    return { width: 530, height: 228 };
   }
   if (spec.role === 'entry' || spec.role === 'gate') {
-    const extraCallout = spec.callout ? 36 : 0;
-    return { width: 410, height: (spec.formulaTex ? 190 : 162) + extraCallout };
+    const extraCallout = spec.callout ? 40 : 0;
+    return { width: 440, height: (spec.formulaTex ? 202 : 172) + extraCallout };
   }
   if (spec.role === 'category') {
-    return { width: 354, height: spec.callout ? 252 : 210 };
+    return { width: 374, height: spec.callout ? 268 : 220 };
   }
   if (spec.role === 'decision') {
-    return { width: 312, height: 196 };
+    return { width: 334, height: 210 };
   }
-  // Compact terminal method card
+  // Slightly wider terminal method card so formulas fit crisply at full readability
   return {
-    width: 298,
-    height: spec.formulaTex ? 208 : 168,
+    width: 332,
+    height: spec.formulaTex ? 222 : 180,
   };
 }
 
@@ -191,11 +191,11 @@ export function buildVerticalDiamondGraph(cfg: LayoutConfig): {
   g.setDefaultEdgeLabel(() => ({}));
   g.setGraph({
     rankdir: 'TB',
-    nodesep: 46,
-    ranksep: 92,
-    edgesep: 28,
-    marginx: 44,
-    marginy: 40,
+    nodesep: 54,
+    ranksep: 120,
+    edgesep: 30,
+    marginx: 48,
+    marginy: 44,
     ranker: 'network-simplex',
   });
 
@@ -281,28 +281,22 @@ export function buildVerticalDiamondGraph(cfg: LayoutConfig): {
       id: e.id,
       source: e.source,
       target: e.target,
-      type: 'smoothstep',
+      type: 'labeledSmoothStep',
       animated: inPath,
       label: e.label,
+      data: {
+        isConverge: e.isConverge,
+        isContrast: !!e.isContrast,
+        inPath,
+        hasHighlight,
+        label: e.label,
+      },
       style: {
         stroke,
         strokeWidth,
         opacity,
         strokeDasharray: e.isContrast ? '6 5' : e.isConverge && !inPath ? '5 4' : undefined,
       },
-      labelStyle: {
-        fill: inPath ? '#9F1239' : '#334155',
-        fontWeight: 700,
-        fontSize: 11,
-      },
-      labelBgStyle: {
-        fill: inPath ? '#FFF1F2' : '#FFFFFF',
-        fillOpacity: hasHighlight && !inPath ? 0.45 : 0.94,
-        stroke: inPath ? '#FDA4AF' : '#CBD5E1',
-        strokeWidth: 1,
-      },
-      labelBgPadding: [6, 3] as [number, number],
-      labelBgBorderRadius: 6,
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: stroke,
