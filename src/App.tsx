@@ -72,10 +72,12 @@ import { buildVerticalDiamondGraph, computeCausalPath } from './layout/dagreLayo
 import type { PresetKey } from './stats/presets';
 import { TopCommandBar } from './components/TopCommandBar';
 import {
+  DETAIL_BRANCH_NODE_ID,
   DecisionCanvas,
   type CanvasCallbacks,
   type CanvasScrollMode,
 } from './components/DecisionCanvas';
+import type { DetailBranchNodeData } from './components/DetailBranchNode';
 import { EquivalenceWorkbench } from './components/EquivalenceWorkbench';
 import { EpiBiasWorkbench } from './components/EpiBiasWorkbench';
 import { UnifiedBridgeWorkbench } from './components/UnifiedBridgeWorkbench';
@@ -291,7 +293,21 @@ export default function App() {
     }
   });
   const [maskMode, setMaskMode] = useState<boolean>(false);
+  const [isWideCanvas, setIsWideCanvas] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 640px)').matches
+      : true
+  );
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const onChange = (e: MediaQueryListEvent) => setIsWideCanvas(e.matches);
+    setIsWideCanvas(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Unified expansion & selection state across all 6 tree views
   const [expandedByView, setExpandedByView] = useState<
@@ -1151,7 +1167,7 @@ export default function App() {
           } else {
             setUniStreak(0);
           }
-          showToast('🎉 两关全对！流病设计 → 统计方法 → 双关把关闭环已点亮');
+          showToast('🎉 两关全对！流病设计 → 统计方法 → 双重核验闭环已点亮');
         } else {
           setExpandedByView((prev) => ({
             ...prev,
@@ -1444,19 +1460,38 @@ export default function App() {
     ]
   );
 
+  const inlineBranchAnchorId = useMemo(() => {
+    if (!isWideCanvas || !activeTreeCfg || !drawerTarget) return null;
+    const candidateId =
+      drawerTarget.kind === 'node'
+        ? drawerTarget.node.id
+        : drawerTarget.parentNode?.id ?? drawerTarget.topic.anchorNodeId;
+    return rfNodes.some((n) => n.id === candidateId) ? candidateId : null;
+  }, [activeTreeCfg, drawerTarget, isWideCanvas, rfNodes]);
+
+  const showFallbackDrawer = !!drawerTarget && !inlineBranchAnchorId;
+
   const canvasCallbacks = useMemo<CanvasCallbacks>(
     () => ({
       onNodeClick: handleCanvasNodeClick,
       onPaneClick: () => setDrawerTarget(null),
       onToggleExpand: handleToggleExpand,
-      onOpenAux: (topicId) => {
-        const parentNode =
-          curSelectedId && activeTreeCfg ? activeTreeCfg.nodeMap[curSelectedId] : undefined;
+      onOpenAux: (topicId, sourceNodeId) => {
+        const pid = sourceNodeId ?? curSelectedId;
+        const parentNode = pid && activeTreeCfg ? activeTreeCfg.nodeMap[pid] : undefined;
+        if (sourceNodeId && activeTreeId) {
+          setSelectedByView((prev) => ({ ...prev, [activeTreeId]: sourceNodeId }));
+        }
         handleOpenAux(topicId, parentNode);
       },
       onOpenDetail: (nodeId) => {
         const spec = activeTreeCfg?.nodeMap[nodeId];
-        if (spec) setDrawerTarget({ kind: 'node', node: spec });
+        if (spec) {
+          if (activeTreeId) {
+            setSelectedByView((prev) => ({ ...prev, [activeTreeId]: nodeId }));
+          }
+          setDrawerTarget({ kind: 'node', node: spec });
+        }
       },
       onOpenValidatorPreset: handleOpenValidatorPreset,
       onOpenEpiValidatorPreset: handleOpenEpiValidatorPreset,
@@ -1466,9 +1501,11 @@ export default function App() {
       onCrossLink: handleCrossLink,
       maskMode,
       quizMode: isActiveCanvasQuiz,
+      activeBranchAnchorId: inlineBranchAnchorId,
     }),
     [
       activeTreeCfg,
+      activeTreeId,
       curSelectedId,
       handleCanvasNodeClick,
       handleChangeView,
@@ -1477,12 +1514,70 @@ export default function App() {
       handleOpenEpiValidatorPreset,
       handleOpenValidatorPreset,
       handleToggleExpand,
+      inlineBranchAnchorId,
       isActiveCanvasQuiz,
       maskMode,
       openEpiSimulator,
       openStatsSimulator,
     ]
   );
+
+  const canvasNodes = useMemo(() => {
+    if (!inlineBranchAnchorId || !drawerTarget) return rfNodes;
+    const anchorRf = rfNodes.find((n) => n.id === inlineBranchAnchorId);
+    if (!anchorRf) return rfNodes;
+    const anchorW = (anchorRf.style?.width as number) || anchorRf.initialWidth || 332;
+    const anchorH = anchorRf.initialHeight || 200;
+    const topOffset = 20;
+
+    const elevatedNodes = rfNodes.map((n) =>
+      n.id === inlineBranchAnchorId ? { ...n, zIndex: 55 } : n
+    );
+
+    const branchNode = {
+      id: DETAIL_BRANCH_NODE_ID,
+      type: 'detailBranchGroup',
+      position: {
+        x: anchorRf.position.x + anchorW,
+        y: anchorRf.position.y - topOffset,
+      },
+      zIndex: 60,
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      data: {
+        anchorNodeId: inlineBranchAnchorId,
+        anchorEstimatedHeight: anchorH,
+        topOffset,
+        discipline,
+        target: drawerTarget,
+        maskMode,
+        onClose: () => setDrawerTarget(null),
+        onSelectAux: (tid: string, parentNode?: TreeNodeSpec) =>
+          handleOpenAux(tid, parentNode),
+        onBackToNode: (node: TreeNodeSpec) => setDrawerTarget({ kind: 'node', node }),
+        onOpenValidatorPreset: handleOpenValidatorPreset,
+        onOpenEpiValidatorPreset: handleOpenEpiValidatorPreset,
+        onOpenPowerSim: openStatsSimulator,
+        onOpenEpiSim: openEpiSimulator,
+        onCrossLink: handleCrossLink,
+      } as DetailBranchNodeData,
+    };
+
+    return [...elevatedNodes, branchNode];
+  }, [
+    discipline,
+    drawerTarget,
+    handleCrossLink,
+    handleOpenAux,
+    handleOpenEpiValidatorPreset,
+    handleOpenValidatorPreset,
+    inlineBranchAnchorId,
+    maskMode,
+    openEpiSimulator,
+    openStatsSimulator,
+    rfNodes,
+  ]);
 
   const jumpToQuickLeaf = (leafId: string) => {
     if (!activeTreeId || !activeTreeCfg) return;
@@ -1788,7 +1883,7 @@ export default function App() {
             />
           ) : (
             <DecisionCanvas
-              nodes={rfNodes}
+              nodes={canvasNodes}
               edges={rfEdges}
               fitTrigger={fitTrigger}
               focusNodeId={focusNodeId}
@@ -1801,7 +1896,7 @@ export default function App() {
                 !epiSimOpen &&
                 !helpOpen
               }
-              drawerOpen={!!drawerTarget}
+              drawerOpen={showFallbackDrawer}
               callbacks={canvasCallbacks}
             />
           )}
@@ -1809,7 +1904,7 @@ export default function App() {
 
         <DetailDrawer
           discipline={discipline}
-          target={drawerTarget}
+          target={showFallbackDrawer ? drawerTarget : null}
           maskMode={maskMode}
           onClose={() => setDrawerTarget(null)}
           onSelectAux={(tid, parentNode) => handleOpenAux(tid, parentNode)}

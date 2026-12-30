@@ -14,7 +14,7 @@ export const ED_DEFAULT_PROFILE: DynamicConvergenceProfile = {
   dfLabel: '按设计类型动态匹配（点上方叶子卡片即联动）',
   dfNote: '描述性研究→患病率/构成比；队列研究→RR/AR/PAR；病例对照→OR；实验流行病学→PR/IE/ARR/NNT。',
   pvalueTableGuide: '选择偏倚（人没选对）靠设计阶段预防；信息偏倚（数没测准）靠盲法与客观记录。',
-  pvalueSpssGuide: '混杂偏倚（第三者插足）设计阶段靠随机化/限制/匹配，分析阶段靠分层 Mantel-Haenszel 或多因素回归。',
+  pvalueSpssGuide: '混杂偏倚（第三因素干扰）设计阶段靠随机化/限制/匹配，分析阶段靠分层 Mantel-Haenszel 或多因素回归。',
   conclusionReject: '描述性研究：揭示三间分布、提出病因假设（因果论证强度弱）。',
   conclusionKeep: '分析性研究：检验病因假设（队列强于病例对照）；实验流行病学（RCT）：验证因果假设的金标准。',
   slot0Tag: '核心效应指标 / 统计模型',
@@ -948,7 +948,7 @@ export const EPI_DESIGN_NODES: TreeNodeSpec[] = [
     auxBadges: [{ topicId: 'epi_aux_three_biases', label: '三大偏倚总纲', kind: 'trap' }],
     detail: {
       principle:
-        '统计学检验 P < 0.05 只能排除“抽样误差（机遇）”，不能排除系统偏倚！任何流行病学研究得到统计学关联后，必须依次拷问：① 有无选择偏倚？② 有无信息偏倚？③ 有无混杂偏倚？',
+        '统计学检验 P < 0.05 只能排除“抽样误差（机遇）”，不能排除系统偏倚！任何流行病学研究得到统计学关联后，必须依次核查：① 有无选择偏倚？② 有无信息偏倚？③ 有无混杂偏倚？',
       caliber: '横跨 2022 考纲第 4/5/6/7 章偏倚控制；可随时切至视角 4「偏倚诊断矩阵」与「混杂分层沙盘」深挖。',
       trap: '增大样本量只能减小随机误差，无法消除系统偏倚！混杂偏倚是唯一在分析阶段仍能靠分层（Mantel-Haenszel）或多因素回归补救的偏倚。',
     },

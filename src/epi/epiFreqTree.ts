@@ -135,7 +135,7 @@ export const EPI_FREQ_NODES: TreeNodeSpec[] = [
     title: '罹患率（Attack Rate）',
     subtitle: '局限范围、短时间（日/周/月/一个流行期）内的发病率；常用于食物中毒、职业中毒、传染病暴发',
     formulaTex: String.raw`\text{罹患率} = \frac{\text{观察期间某病新病例数}}{\text{同期暴露人口数}}\times K\;\;(K=100\%\text{ 或 }1000\text{/千})`,
-    maskKeys: ['局部范围短时间', '食物中毒/暴发首选', '精准测暴露发病机率'],
+    maskKeys: ['局部范围短时间', '食物中毒/暴发首选', '精准测暴露发病概率'],
     isTerminalMethod: true,
     convergenceProfile: {
       pathName: '罹患率（Attack Rate）',
@@ -404,7 +404,7 @@ export const EPI_FREQ_NODES: TreeNodeSpec[] = [
     },
     detail: {
       principle:
-        '病死率表示某病患者因该病而死亡的概率，受疾病毒力/严重程度、诊断敏感度（若轻症漏诊则分母偏小导致病死率虚高）及医疗救治水平共同影响。',
+        '病死率表示某病患者因该病而死亡的概率，受疾病毒力/严重程度、诊断灵敏度（若轻症漏诊则分母偏小导致病死率虚高）及医疗救治水平共同影响。',
       caliber: '2022 考纲第 2 章【掌握】病死率（02 疾病的分布 PPT P27–P29）。',
       trap: '病死率是“患者中死于该病的比例”，不是“总死亡中死于该病的比例”（后者是死因构成比！）。',
     },

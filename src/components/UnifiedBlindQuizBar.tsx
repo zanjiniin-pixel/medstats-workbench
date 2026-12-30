@@ -149,7 +149,7 @@ export const UnifiedBlindQuizBar: React.FC<UnifiedBlindQuizBarProps> = ({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="font-extrabold text-emerald-900 flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                两关全对！已自动点亮「流行病学设计 → 医学统计检验 → 双关把关」完整闭环！
+                两关全对！已自动点亮「流行病学设计 → 医学统计检验 → 双重核验」完整闭环！
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {question.epiPreset && (

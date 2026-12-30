@@ -215,7 +215,7 @@ export const UnifiedBridgeWorkbench: React.FC<UnifiedBridgeWorkbenchProps> = ({
                     )}
 
                     <div className="rounded-lg bg-amber-50/90 border border-amber-200 px-3 py-2 text-[12px] leading-relaxed text-amber-950">
-                      <b>💡 统一合龙：</b>
+                      <b>💡 统一结论：</b>
                       <RichMathText text={card.unifiedTakeaway} />
                     </div>
                   </div>

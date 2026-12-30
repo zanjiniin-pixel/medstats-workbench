@@ -37,7 +37,7 @@ export const DUAL_ERROR_COMPARISON: DualErrorRow[] = [
     systematicBias: '随机化（控混杂）、平行对照、盲法（控信息偏倚）、选社区新发病例（控选择偏倚）；混杂还可在分析期分层/回归补救',
   },
   {
-    dimension: '经典考场翻车例',
+    dimension: '经典考场易错例',
     randomError: '小样本 n = 12 检验效能不足，有效新药算出 P = 0.14 被错判“无效”（II 类错误 β）',
     systematicBias: '医院病例配医院对照引发 Berkson 入院率偏倚，真实 OR = 1.0 却算出 OR = 1.86、P < 0.001！',
   },
@@ -119,7 +119,7 @@ export const BRIDGE_CONCEPT_CARDS: BridgeConceptCard[] = [
     id: 'br_stat_vs_clin',
     badge: '桥梁 6 · 双意义决策',
     level: 'master',
-    title: '统计学「P < 0.05」与流行病学「AR / PAR / NNT」的最终合龙',
+    title: '统计学「P < 0.05」与流行病学「AR / PAR / NNT」的综合判断',
     statsSide: '统计学第 5 章提醒：P < 0.05 只说明有统计学意义，不代表效应大或具有临床实用价值。',
     epiSide: '流行病学第 5/7 章提供精准的临床与公共卫生标尺：RR/OR 衡量病因强度，AR/PAR 衡量人群减病量，NNT = 1/ARR 衡量每多救 1 人需治多少患者！',
     unifiedTakeaway: '高分医学论文与闭卷答题标准结语 = 统计显著性（P 与 95%CI）+ 偏倚可控声明 + 效应与公卫/临床获益（RR/AR/NNT）！',
@@ -184,7 +184,7 @@ export const UNIFIED_CASE_STUDIES: UnifiedCaseStudy[] = [
       },
       {
         phase: 'dual_conclusion',
-        phaseTag: 'Step 4 · 双关复核与规范结语',
+        phaseTag: 'Step 4 · 双重核查与规范结语',
         title: '统计排除随机误差 + 流病提示回忆/入院率偏倚复核',
         content:
           '统计关通过（P < 0.001 且 95%CI 不含 1）；流病关需核实病例是否为新发病例（防现患-新发与回忆偏倚）及对照来源是否代表源人群（防 Berkson 偏倚）。若质控良好，可支持吸烟是食管癌的强危险因素。',
@@ -229,7 +229,7 @@ export const UNIFIED_CASE_STUDIES: UnifiedCaseStudy[] = [
       },
       {
         phase: 'dual_conclusion',
-        phaseTag: 'Step 4 · 双关复核与规范结语',
+        phaseTag: 'Step 4 · 双重核查与规范结语',
         title: '比较 aOR 与 cOR 确认弱正混杂，饮酒仍为独立危险因素',
         content:
           'OR_MH（4.05）较粗 cOR（4.35）略降，说明吸烟产生了弱的正混杂效应（略微夸大了饮酒关联）；控制吸烟后 OR_MH 仍高达 4.05 且 95%CI 远高于 1，确证饮酒本身是食管癌的独立危险因素。',
@@ -306,7 +306,7 @@ export const UNIFIED_CASE_STUDIES: UnifiedCaseStudy[] = [
         phaseTag: 'Step 2 · 统计检验关联与趋势',
         title: '独立四格表 χ²（高 vs 低）+ R×C 趋势 χ²',
         content:
-          '高胆固醇组（51/424）对比低胆固醇组（16/454）：独立四格表 χ² = 22.49，P < 0.001；三组呈现清晰递增趋势，趋势检验高度显著。',
+          '高胆固醇组（51/424）对比低胆固醇组（16/454）：独立四格表 χ² = 22.49，P < 0.001；三组呈现清晰递增趋势，趋势检验有统计学意义（P < 0.001）。',
       },
       {
         phase: 'epi_metric',

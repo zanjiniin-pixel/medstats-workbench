@@ -40,7 +40,13 @@ import { EPI_AUX_TOPICS } from '../epi/epiAuxTopics';
 import { UNIFIED_AUX_TOPICS } from '../unified/unifiedTree';
 import type { DagNodeData } from '../layout/dagreLayout';
 import type { PresetKey } from '../stats/presets';
+import {
+  DetailBranchGroupNode,
+  type DetailBranchNodeData,
+} from './DetailBranchNode';
 import { MathTex, MaskChip, RichMathText } from './MathTex';
+
+export const DETAIL_BRANCH_NODE_ID = '__detail_branch_group__';
 
 const ALL_AUX_TOPICS: Record<string, AuxTopic> = {
   ...AUX_TOPICS,
@@ -54,7 +60,7 @@ export interface CanvasCallbacks {
   onNodeClick: (nodeId: string) => void;
   onPaneClick: () => void;
   onToggleExpand: (nodeId: string) => void;
-  onOpenAux: (topicId: string) => void;
+  onOpenAux: (topicId: string, sourceNodeId?: string) => void;
   onOpenDetail: (nodeId: string) => void;
   onOpenValidatorPreset: (preset?: PresetKey) => void;
   onOpenEpiValidatorPreset?: (preset?: string) => void;
@@ -64,6 +70,7 @@ export interface CanvasCallbacks {
   onCrossLink?: (link: CrossDisciplineLink) => void;
   maskMode: boolean;
   quizMode: boolean;
+  activeBranchAnchorId?: string | null;
 }
 
 const CanvasCallbacksContext = React.createContext<CanvasCallbacks | null>(null);
@@ -180,11 +187,17 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
   const lvl = LEVEL_STYLES[spec.level];
 
   const isDashedKnow = spec.level === 'know';
-  const dimClass = d.isDimmedByPath
-    ? 'opacity-20 grayscale-[70%]'
-    : d.isDimmedBySyllabus
-      ? 'opacity-20 grayscale-[80%] hover:opacity-85 hover:grayscale-0'
-      : 'opacity-100';
+  const hasBranchOpen = !!cb?.activeBranchAnchorId;
+  const isBranchAnchor = cb?.activeBranchAnchorId === spec.id;
+  const dimClass = isBranchAnchor
+    ? 'opacity-100'
+    : d.isDimmedByPath
+      ? 'opacity-20 grayscale-[70%]'
+      : d.isDimmedBySyllabus
+        ? 'opacity-20 grayscale-[80%] hover:opacity-85 hover:grayscale-0'
+        : hasBranchOpen
+          ? 'opacity-45 hover:opacity-95'
+          : 'opacity-100';
 
   const ringClass =
     d.quizState === 'wrong-flash'
@@ -193,13 +206,15 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
         ? 'ring-2 ring-emerald-600 shadow-md'
         : d.quizState === 'target-next'
           ? 'ring-2 ring-sky-400/80 shadow-md'
-          : d.isSelectedLeaf
-            ? 'ring-2 ring-[#B91C3A] shadow-lg'
-            : d.isInHighlightPath
-              ? 'ring-2 ring-[#B91C3A]/75 shadow-md'
-              : d.isSearchHit
-                ? 'ring-2 ring-amber-500 animate-search-hit'
-                : 'shadow-sm hover:shadow-md';
+          : isBranchAnchor
+            ? 'ring-2 ring-[#B91C3A] shadow-xl'
+            : d.isSelectedLeaf
+              ? 'ring-2 ring-[#B91C3A] shadow-lg'
+              : d.isInHighlightPath
+                ? 'ring-2 ring-[#B91C3A]/75 shadow-md'
+                : d.isSearchHit
+                  ? 'ring-2 ring-amber-500 animate-search-hit'
+                  : 'shadow-sm hover:shadow-md';
 
   const isGateOrEntry = spec.role === 'entry' || spec.role === 'gate';
 
@@ -280,7 +295,7 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
                 cb?.onSwitchView('epi_freq');
               else if (spec.callout!.topicId === '__switch_epi_screen__')
                 cb?.onSwitchView('epi_screen');
-              else cb?.onOpenAux(spec.callout!.topicId);
+              else cb?.onOpenAux(spec.callout!.topicId, spec.id);
             }}
             className="mt-2 w-full text-left rounded-md border border-amber-300/80 bg-amber-50/90 px-2 py-1 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 transition-colors"
           >
@@ -325,7 +340,7 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
                       cb?.onOpenEpiSim?.('screening_roc');
                     else if (b.topicId === '__open_epi_sim_conf__')
                       cb?.onOpenEpiSim?.('confounding');
-                    else cb?.onOpenAux(b.topicId);
+                    else cb?.onOpenAux(b.topicId, spec.id);
                   }}
                   className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${BADGE_STYLE[b.kind]}`}
                 >
@@ -343,7 +358,7 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
                 e.stopPropagation();
                 cb?.onOpenDetail(spec.id);
               }}
-              title="打开右侧详情（例题 + 公式汇总）"
+              title="在卡片右侧展开思维导图详析分支"
               className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-sky-700 hover:text-sky-900 ml-auto"
             >
               <BookOpen className="w-3 h-3" /> 详析
@@ -363,11 +378,15 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
   const { spec, convergenceProfile: prof } = d;
 
   const isActive = d.isInHighlightPath;
-  const ringClass = isActive
-    ? 'ring-2 ring-[#B91C3A] shadow-lg'
-    : d.isSearchHit
-      ? 'ring-2 ring-amber-500 animate-search-hit'
-      : 'shadow-md';
+  const hasBranchOpen = !!cb?.activeBranchAnchorId;
+  const isBranchAnchor = cb?.activeBranchAnchorId === spec.id;
+  const ringClass = isBranchAnchor
+    ? 'ring-2 ring-[#B91C3A] shadow-xl'
+    : isActive
+      ? 'ring-2 ring-[#B91C3A] shadow-lg'
+      : d.isSearchHit
+        ? 'ring-2 ring-amber-500 animate-search-hit'
+        : 'shadow-md';
 
   const isStatNode = spec.convergeSlot === 0 || spec.id === 'ht_stat' || spec.id === 'ci_calc';
   const isPvalNode =
@@ -378,9 +397,13 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
     spec.convergeSlot === 2 || spec.id === 'ht_conclusion' || spec.id === 'ci_interpret';
   const lvl = LEVEL_STYLES[spec.level];
 
-  const dimClass = d.isDimmedBySyllabus
-    ? 'opacity-25 grayscale-[75%] hover:opacity-90 hover:grayscale-0'
-    : 'opacity-100';
+  const dimClass = isBranchAnchor
+    ? 'opacity-100'
+    : d.isDimmedBySyllabus
+      ? 'opacity-25 grayscale-[75%] hover:opacity-90 hover:grayscale-0'
+      : hasBranchOpen
+        ? 'opacity-45 hover:opacity-95'
+        : 'opacity-100';
 
   return (
     <div
@@ -535,7 +558,7 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
                   e.stopPropagation();
                   if (b.topicId === '__open_power__') cb?.onOpenPowerSim('power');
                   else if (b.topicId === '__open_ci_sim__') cb?.onOpenPowerSim('ci_precision');
-                  else cb?.onOpenAux(b.topicId);
+                  else cb?.onOpenAux(b.topicId, spec.id);
                 }}
                 className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${BADGE_STYLE[b.kind]}`}
               >
@@ -647,14 +670,17 @@ const LabeledSmoothStepEdge: React.FC<EdgeProps> = ({
 const NODE_TYPES = {
   decisionNode: DecisionNodeComponent,
   convergeNode: ConvergeNodeComponent,
+  detailBranchGroup: DetailBranchGroupNode,
 };
 
 const EDGE_TYPES = {
   labeledSmoothStep: LabeledSmoothStepEdge,
 };
 
+type CanvasFlowNode = import('@xyflow/react').Node<DagNodeData | DetailBranchNodeData>;
+
 interface InnerCanvasProps {
-  nodes: import('@xyflow/react').Node<DagNodeData>[];
+  nodes: CanvasFlowNode[];
   edges: import('@xyflow/react').Edge[];
   fitTrigger: number;
   focusNodeId: string | null;
@@ -701,8 +727,12 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
     let rafId = 0;
     const timer = window.setTimeout(() => {
       rafId = window.requestAnimationFrame(() => {
+        const treeTargets = nodes
+          .filter((n) => n.id !== DETAIL_BRANCH_NODE_ID)
+          .map((n) => ({ id: n.id }));
         fitView({
           ...FIT_VIEW_OPTIONS,
+          nodes: treeTargets.length > 0 ? treeTargets : undefined,
           duration: isInitial ? 120 : 260,
         });
       });
@@ -711,7 +741,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
       window.clearTimeout(timer);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [fitTrigger, fitView]);
+  }, [fitTrigger, fitView, nodes]);
 
   // Re-fit smoothly on phone/tablet orientation or container width change
   useEffect(() => {
@@ -907,6 +937,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         onNodeClick={(_event, node) => {
+          if (node.id === DETAIL_BRANCH_NODE_ID) return;
           if (suppressNodeClickRef.current) {
             suppressNodeClickRef.current = false;
             return;
@@ -959,6 +990,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
           height: 108,
         }}
         nodeColor={(n) => {
+          if (n.id === DETAIL_BRANCH_NODE_ID) return 'rgba(185, 28, 58, 0.22)';
           const nd = n.data as unknown as DagNodeData | undefined;
           if (nd?.isInHighlightPath) return '#B91C3A';
           switch (nd?.spec?.theme) {
@@ -1003,7 +1035,7 @@ const FlowCanvasInner: React.FC<InnerCanvasProps> = ({
 };
 
 interface DecisionCanvasProps {
-  nodes: import('@xyflow/react').Node<DagNodeData>[];
+  nodes: CanvasFlowNode[];
   edges: import('@xyflow/react').Edge[];
   fitTrigger: number;
   focusNodeId: string | null;

@@ -7,13 +7,13 @@ import type { AuxTopic, DynamicConvergenceProfile, TreeNodeSpec } from '../data/
 export const UT_CONVERGE_IDS = ['ut_gate_stats', 'ut_gate_epi', 'ut_gate_ebm'] as const;
 
 export const UT_DEFAULT_PROFILE: DynamicConvergenceProfile = {
-  pathName: '请点击上方任一「流病 → 统计」融合路径叶子，查看双关审核与双向直达',
+  pathName: '请点击上方任一「流病 → 统计」融合路径叶子，查看双重审核与双向直达',
   familyLabel: '流统全链路',
   statTitle: '第一关 · 医学统计学核心校验（控随机误差）',
   statTex: String.raw`P < \alpha \;\Longleftrightarrow\; 95\%CI\text{ 不含零效应（差值不含 }0\text{，}RR/OR\text{ 不含 }1\text{）}`,
   dfLabel: '样本量 n 越大，标准误越小，95%CI 越窄（控随机误差）',
   dfNote: '点击上方 9 个融合叶子节点，即时联动该路径专属统计公式、流行病学偏倚防线与双意义结语。',
-  pvalueTableGuide: '选择偏倚（人没选对）+ 信息偏倚（数没测准）+ 混杂偏倚（第三者插足）。',
+  pvalueTableGuide: '选择偏倚（对象选择有偏）+ 信息偏倚（测量/记录有偏）+ 混杂偏倚（第三因素干扰）。',
   pvalueSpssGuide: '铁律：增大样本量只能缩小随机误差，绝不能消除系统偏倚！P < 0.001 仍可能因偏倚完全错误。',
   conclusionReject: '第一道关（统计学）：排除抽样误差，回答“关联/差异是否真存在（P 值）”。',
   conclusionKeep: '第二道关（流行病学）：排除系统偏倚，再用 AR / PAR / NNT 与因果等级回答“有无临床与公卫价值”。',
@@ -102,7 +102,7 @@ export const UNIFIED_AUX_TOPICS: Record<string, AuxTopic> = {
   uni_aux_stat_vs_clin: {
     id: 'uni_aux_stat_vs_clin',
     level: 'master',
-    tag: '流统终极合龙 · 双意义判断',
+    tag: '流统综合结论 · 双意义判断',
     title: '统计学意义（P 值）≠ 临床/公共卫生意义（AR / NNT）',
     badgeKind: 'trap',
     discipline: 'unified',
@@ -110,8 +110,8 @@ export const UNIFIED_AUX_TOPICS: Record<string, AuxTopic> = {
     anchorNodeId: 'ut_gate_ebm',
     summaryPoints: [
       '样本量超大（如 n = 50,000）时，哪怕收缩压仅降 0.8 mmHg 或 RR = 1.03 也能算出 P < 0.001（有统计学意义），但临床获益微乎其微（无临床意义）。',
-      '反之，小样本预试验可能出现明显趋势（如 ARR = 12%、NNT = 8）但 P = 0.08（检验效能不足），不能草率武断“完全无效”。',
-      '正确合龙姿势：统计学报精确 P 值与 95%CI（证真实性），流行病学报 RR/OR（病因强度）+ AR/PAR/NNT（临床与公卫实际获益）！',
+      '反之，小样本预试验可能出现明显趋势（如 ARR = 12%、NNT = 8）但 P = 0.08（检验效能不足），不能草率断定“完全无效”。',
+      '规范结论写法：统计学报告精确 P 值与 95%CI（证真实性），流行病学报告 RR/OR（病因强度）+ AR/PAR/NNT（临床与公卫实际获益）！',
     ],
     detail: {
       principle:
@@ -133,7 +133,7 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
     level: 'master',
     conditionTag: '流统统一总入口 · 完整医学研究闭环',
     title: '临床 / 人群研究问题（PICO）',
-    subtitle: '一项完整研究永远遵循：流行病学定设计（控偏倚） → 医学统计学算数据（控随机误差） → 双关合龙下结论',
+    subtitle: '一项完整研究永远遵循：流行病学定设计（控偏倚） → 医学统计学算数据（控随机误差） → 双重审核下结论',
     formulaTex: String.raw`\text{流病设计(控偏倚)} \longrightarrow \text{统计分析(控随机误差)} \longrightarrow \text{循证因果结论}`,
     maskKeys: ['流病控系统偏倚', '统计控随机误差', '两关缺一不可'],
     childrenIds: ['ut_epi_stage'],
@@ -389,14 +389,14 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
       dfLabel: 'ν = 1（n≥40 且 T≥5 用直接法；1≤T<5 用 Yates 校正；n<40 或 T<1 用 Fisher）',
       dfNote: 'Doll & Hill 吸烟肺癌：χ² = 19.13 (P < 0.01)，OR = 2.97，Miettinen 95%CI = 1.82~4.85（不含 1）；多因素用非条件 Logistic 回归。',
       pvalueTableGuide: '最易中招：入院率偏倚（Berkson，医院对照）、现患-新发偏倚（Neyman）、检出症候偏倚与回忆偏倚！',
-      pvalueSpssGuide: '警惕：医院选对照引发 Berkson 偏倚时，即使 χ² = 15.22、P < 0.001（统计高度显著），OR = 1.86 仍是假关联！',
+      pvalueSpssGuide: '警惕：医院选对照引发 Berkson 偏倚时，即使 χ² = 15.22、P < 0.001（统计学差异极明显），OR = 1.86 仍是假关联！',
       conclusionReject: '统计关：χ² 检验 P < 0.05 且 OR 95%CI 不含 1，排除抽样误差。',
       conclusionKeep: '流病关：优先选社区/多家医院的新发病例，排除选择与回忆偏倚后，再结合关联强度与时序谈病因。',
       preset: 'chi_std',
       epiPreset: 'cc_doll_hill',
       slot0Tag: '统计 χ² + OR',
       slot1LabelA: '高发偏倚：',
-      slot1LabelB: '翻车警示：',
+      slot1LabelB: '偏倚警示：',
       crossLink: {
         discipline: 'stats',
         view: 'hypothesis',
@@ -517,7 +517,7 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
       preset: 'chi_rc',
       epiPreset: 'cc_stratified_alcohol',
       slot0Tag: 'MH 分层与趋势 χ²',
-      slot1LabelA: '混杂分析救场：',
+      slot1LabelA: '混杂分析补救：',
       slot1LabelB: '齐性红线：',
       crossLink: {
         discipline: 'stats',
@@ -688,7 +688,7 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
     edgeLabel: 'RCT / 疫苗 · 定性结局',
     conditionTag: '二分类疗效/保护率 → 四格表 χ² + NNT / PR',
     title: '独立四格表 χ² + PR (RRR) / IE / ARR / NNT',
-    subtitle: '统计学看有效率/发病率差异是否显著（P 值）；流病算保护率 PR、效果指数 IE 与需治疗人数 NNT',
+    subtitle: '统计学判断有效率/发病率差异有无统计学意义（P 值）；流病算保护率 PR、效果指数 IE 与需治疗人数 NNT',
     formulaTex: String.raw`PR = \frac{|CER - EER|}{CER}\times 100\%,\quad IE = \frac{CER}{EER},\quad NNT = \frac{1}{|CER-EER|}`,
     maskKeys: ['χ² 判统计显著', 'PR/IE 评疫苗保护', 'NNT 评临床获益'],
     isTerminalMethod: true,
@@ -794,7 +794,7 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
       dfLabel: '考场红线：比两法检出率差异→McNemar 检验（看 b vs c）；评重复一致性→Kappa（看 a+d 扣机遇一致）',
       dfNote: '连续指标双峰截断值左移/右移时 α（误诊）与 β（漏诊）此消彼长，与统计学 α/β 双峰图数学完全同构！',
       pvalueTableGuide: '筛检效果评价四大特有偏倚（领先时间 / 病程长短 / 志愿者 / 过度诊断）全部【高估】筛检效果！',
-      pvalueSpssGuide: '连续资料重测可靠性可用 Pearson 相关 r（≥0.90 较好）、配对 t 检验（P > 0.05 提示无系统偏移）或 Bland-Altman 法。',
+      pvalueSpssGuide: '连续资料重测可靠性可用 Pearson 相关 r（≥0.90 较好）、配对 t 检验（P > 0.05 提示无系统误差）或 Bland-Altman 法。',
       conclusionReject: '真实性与可靠性（Se/Sp/Kappa）合格 + 串联提 Sp/Pr+ 或并联提 Se/Pr- → 筛选出优良工具。',
       conclusionKeep: '终极远期评价须回到 RCT，检验人群“疾病归因死亡率”是否真正下降（不能单看 5 年生存率）。',
       preset: 'chi_mc_eq',
@@ -838,7 +838,7 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
       principle:
         '统计分析的第一使命是排除“机遇/抽样误差”：检验水准 α 下 P ≤ α（等价于差值 95%CI 不含 0，或 RR/OR 95%CI 不含 1）仅说明“单靠抽样随机波动很难产生如此大的差异”。',
       caliber: '医学统计学第 5/6/8 章全部核心方法汇聚于此关。',
-      trap: '过得了第一关（P < 0.05），不代表研究结论就一定正确——必须紧接着接受第二关（流行病学偏倚审查）的拷问！',
+      trap: '过得了第一关（P < 0.05），不代表研究结论就一定正确——必须紧接着通过第二关（流行病学偏倚审查）的检验！',
     },
   },
   {
@@ -867,10 +867,10 @@ export const UNIFIED_TREE_NODES: TreeNodeSpec[] = [
     theme: 'converge',
     level: 'master',
     parentId: 'ut_gate_epi',
-    edgeLabel: '双关均过，合成循证结论',
+    edgeLabel: '两关均过，得出循证结论',
     convergeSlot: 2,
-    conditionTag: '汇流终极合龙 · 循证决策输出',
-    title: '终极合龙：统计意义 × 临床/公卫意义 × 因果等级',
+    conditionTag: '汇流最终结论 · 循证决策输出',
+    title: '综合结论：统计意义 × 临床/公卫意义 × 因果等级',
     subtitle: '统计学证“非偶然” + 流行病学证“无偏倚且有效益 (AR/PAR/NNT)” → 形成临床与公卫循证结论',
     auxBadges: [{ topicId: 'uni_aux_stat_vs_clin', label: '统计 vs 临床意义', kind: 'trap' }],
     detail: {
