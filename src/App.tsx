@@ -17,11 +17,45 @@ import {
 } from './data/ciTree';
 import { AUX_TOPIC_LIST, AUX_TOPICS } from './data/auxTopics';
 import { QUIZ_BANK } from './data/quizBank';
+import {
+  DEFAULT_ED_EXPANDED,
+  ED_CONVERGE_IDS,
+  ED_DEFAULT_PROFILE,
+  EPI_DESIGN_NODE_MAP,
+  EPI_DESIGN_NODES,
+  EPI_DESIGN_TERMINAL_IDS,
+} from './epi/epiDesignTree';
+import {
+  DEFAULT_EF_EXPANDED,
+  EF_CONVERGE_IDS,
+  EF_DEFAULT_PROFILE,
+  EPI_FREQ_NODE_MAP,
+  EPI_FREQ_NODES,
+  EPI_FREQ_TERMINAL_IDS,
+} from './epi/epiFreqTree';
+import {
+  DEFAULT_ES_EXPANDED,
+  EPI_SCREEN_NODE_MAP,
+  EPI_SCREEN_NODES,
+  EPI_SCREEN_TERMINAL_IDS,
+  ES_CONVERGE_IDS,
+  ES_DEFAULT_PROFILE,
+} from './epi/epiScreenTree';
+import { EPI_AUX_TOPIC_LIST, EPI_AUX_TOPICS } from './epi/epiAuxTopics';
+import {
+  BIAS_SPOTTER_BANK,
+  EPI_PATH_QUIZ_BANK,
+  type EpiTreeView,
+} from './epi/epiQuizBank';
+import type { EpiPresetKey } from './epi/epiPresets';
 import type {
+  AnyWorkbenchView,
+  AuxTopic,
+  CrossDisciplineLink,
+  Discipline,
   DynamicConvergenceProfile,
   SyllabusFilter,
   TreeNodeSpec,
-  WorkbenchView,
 } from './data/types';
 import { buildVerticalDiamondGraph, computeCausalPath } from './layout/dagreLayout';
 import type { PresetKey } from './stats/presets';
@@ -32,15 +66,101 @@ import {
   type CanvasScrollMode,
 } from './components/DecisionCanvas';
 import { EquivalenceWorkbench } from './components/EquivalenceWorkbench';
+import { EpiBiasWorkbench } from './components/EpiBiasWorkbench';
 import { DetailDrawer, type DrawerTarget } from './components/DetailDrawer';
 import { ValidatorModal } from './components/ValidatorModal';
+import { EpiValidatorModal } from './components/EpiValidatorModal';
 import { PowerSimulatorModal, type SimulatorTab } from './components/PowerSimulatorModal';
+import { EpiSimulatorModal, type EpiSimulatorTab } from './components/EpiSimulatorModal';
 import { BlindQuizBar, type QuizScope } from './components/BlindQuizBar';
+import {
+  EpiBlindQuizBar,
+  type EpiPathScope,
+  type EpiQuizModeKind,
+} from './components/EpiBlindQuizBar';
 import { HelpModal } from './components/HelpModal';
+
+type TreeViewId = 'hypothesis' | 'ci' | 'epi_design' | 'epi_freq' | 'epi_screen';
+
+interface TreeConfig {
+  discipline: Discipline;
+  nodes: TreeNodeSpec[];
+  nodeMap: Record<string, TreeNodeSpec>;
+  convergeIds: readonly string[];
+  defaultProfile: DynamicConvergenceProfile;
+  defaultExpanded: Record<string, boolean>;
+  terminalIds: string[];
+  quickBarLabel: string;
+}
+
+const TREE_CONFIGS: Record<TreeViewId, TreeConfig> = {
+  hypothesis: {
+    discipline: 'stats',
+    nodes: HYPOTHESIS_NODES,
+    nodeMap: HYPOTHESIS_NODE_MAP,
+    convergeIds: HT_CONVERGE_IDS,
+    defaultProfile: HT_DEFAULT_PROFILE,
+    defaultExpanded: DEFAULT_HT_EXPANDED,
+    terminalIds: HYPOTHESIS_TERMINAL_IDS,
+    quickBarLabel: '⚡ 10 大假设检验选法推演：',
+  },
+  ci: {
+    discipline: 'stats',
+    nodes: CI_NODES,
+    nodeMap: CI_NODE_MAP,
+    convergeIds: CI_CONVERGE_IDS,
+    defaultProfile: CI_DEFAULT_PROFILE,
+    defaultExpanded: DEFAULT_CI_EXPANDED,
+    terminalIds: CI_TERMINAL_IDS,
+    quickBarLabel: '⚡ 参数估计 8 路径推演：',
+  },
+  epi_design: {
+    discipline: 'epi',
+    nodes: EPI_DESIGN_NODES,
+    nodeMap: EPI_DESIGN_NODE_MAP,
+    convergeIds: ED_CONVERGE_IDS,
+    defaultProfile: ED_DEFAULT_PROFILE,
+    defaultExpanded: DEFAULT_ED_EXPANDED,
+    terminalIds: EPI_DESIGN_TERMINAL_IDS,
+    quickBarLabel: '⚡ 11 种流行病学研究设计推演：',
+  },
+  epi_freq: {
+    discipline: 'epi',
+    nodes: EPI_FREQ_NODES,
+    nodeMap: EPI_FREQ_NODE_MAP,
+    convergeIds: EF_CONVERGE_IDS,
+    defaultProfile: EF_DEFAULT_PROFILE,
+    defaultExpanded: DEFAULT_EF_EXPANDED,
+    terminalIds: EPI_FREQ_TERMINAL_IDS,
+    quickBarLabel: '⚡ 疾病频率与负担 10 指标推演：',
+  },
+  epi_screen: {
+    discipline: 'epi',
+    nodes: EPI_SCREEN_NODES,
+    nodeMap: EPI_SCREEN_NODE_MAP,
+    convergeIds: ES_CONVERGE_IDS,
+    defaultProfile: ES_DEFAULT_PROFILE,
+    defaultExpanded: DEFAULT_ES_EXPANDED,
+    terminalIds: EPI_SCREEN_TERMINAL_IDS,
+    quickBarLabel: '⚡ 筛检与诊断 5 维评价推演：',
+  },
+};
+
+const ALL_AUX_TOPICS: Record<string, AuxTopic> = { ...AUX_TOPICS, ...EPI_AUX_TOPICS };
+const ALL_AUX_LIST: AuxTopic[] = [...AUX_TOPIC_LIST, ...EPI_AUX_TOPIC_LIST];
+
+function isTreeView(v: AnyWorkbenchView): v is TreeViewId {
+  return v !== 'equivalence' && v !== 'epi_bias';
+}
+
+function disciplineOfView(v: AnyWorkbenchView): Discipline {
+  return v.startsWith('epi_') ? 'epi' : 'stats';
+}
 
 interface SearchResultItem {
   kind: 'node' | 'aux';
-  view: WorkbenchView;
+  discipline: Discipline;
+  view: AnyWorkbenchView;
   nodeId: string;
   auxId?: string;
 }
@@ -82,8 +202,30 @@ function collapseSubtree(
   return next;
 }
 
+function detectInitialDiscipline(): Discipline {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const subj = params.get('subject')?.toLowerCase();
+    if (subj === 'epi' || window.location.hash.toLowerCase() === '#epi') return 'epi';
+    if (subj === 'stats' || window.location.hash.toLowerCase() === '#stats') return 'stats';
+    const saved = window.localStorage.getItem('medstats_discipline_v1');
+    if (saved === 'epi') return 'epi';
+  } catch {
+    // ignore storage/URL issues in restricted contexts
+  }
+  return 'stats';
+}
+
 export default function App() {
-  const [activeView, setActiveView] = useState<WorkbenchView>('hypothesis');
+  const [discipline, setDiscipline] = useState<Discipline>(() => detectInitialDiscipline());
+  const [activeView, setActiveView] = useState<AnyWorkbenchView>(() =>
+    detectInitialDiscipline() === 'epi' ? 'epi_design' : 'hypothesis'
+  );
+  const [lastViewByDisc, setLastViewByDisc] = useState<Record<Discipline, AnyWorkbenchView>>({
+    stats: 'hypothesis',
+    epi: 'epi_design',
+  });
+
   const [syllabusFilter, setSyllabusFilter] = useState<SyllabusFilter>('all');
   const [accordionMode, setAccordionMode] = useState<boolean>(true);
   const [scrollMode, setScrollMode] = useState<CanvasScrollMode>(() => {
@@ -96,27 +238,48 @@ export default function App() {
   const [maskMode, setMaskMode] = useState<boolean>(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Expansion state per tree view
-  const [htExpanded, setHtExpanded] = useState<Record<string, boolean>>(DEFAULT_HT_EXPANDED);
-  const [ciExpanded, setCiExpanded] = useState<Record<string, boolean>>(DEFAULT_CI_EXPANDED);
+  // Unified expansion & selection state across all 5 tree views
+  const [expandedByView, setExpandedByView] = useState<
+    Record<TreeViewId, Record<string, boolean>>
+  >({
+    hypothesis: DEFAULT_HT_EXPANDED,
+    ci: DEFAULT_CI_EXPANDED,
+    epi_design: DEFAULT_ED_EXPANDED,
+    epi_freq: DEFAULT_EF_EXPANDED,
+    epi_screen: DEFAULT_ES_EXPANDED,
+  });
 
-  // Active selected path per tree view
-  const [htSelectedId, setHtSelectedId] = useState<string | null>(null);
-  const [ciSelectedId, setCiSelectedId] = useState<string | null>(null);
+  const [selectedByView, setSelectedByView] = useState<Record<TreeViewId, string | null>>({
+    hypothesis: null,
+    ci: null,
+    epi_design: null,
+    epi_freq: null,
+    epi_screen: null,
+  });
 
   // Canvas fit/focus triggers
   const [fitTrigger, setFitTrigger] = useState<number>(1);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [focusNonce, setFocusNonce] = useState<number>(0);
 
-  // Right detail drawer & modals
+  // Right detail drawer & modals (MedStats + Epidemiology)
   const [drawerTarget, setDrawerTarget] = useState<DrawerTarget | null>(null);
   const [validatorOpen, setValidatorOpen] = useState<boolean>(false);
   const [validatorPreset, setValidatorPreset] = useState<PresetKey | null>(null);
   const [validatorPresetNonce, setValidatorPresetNonce] = useState<number>(0);
+
+  const [epiValidatorOpen, setEpiValidatorOpen] = useState<boolean>(false);
+  const [epiValidatorPreset, setEpiValidatorPreset] = useState<EpiPresetKey | null>(null);
+  const [epiValidatorNonce, setEpiValidatorNonce] = useState<number>(0);
+
   const [powerSimOpen, setPowerSimOpen] = useState<boolean>(false);
   const [powerSimTab, setPowerSimTab] = useState<SimulatorTab>('power');
   const [powerSimNonce, setPowerSimNonce] = useState<number>(0);
+
+  const [epiSimOpen, setEpiSimOpen] = useState<boolean>(false);
+  const [epiSimTab, setEpiSimTab] = useState<EpiSimulatorTab>('screening_roc');
+  const [epiSimNonce, setEpiSimNonce] = useState<number>(0);
+
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
   // Search state
@@ -124,7 +287,7 @@ export default function App() {
   const [searchIdx, setSearchIdx] = useState<number>(0);
   const [searchHitNodeId, setSearchHitNodeId] = useState<string | null>(null);
 
-  // Blind Quiz Mode state (supports Hypothesis Testing + Parameter Estimation!)
+  // MedStats Blind Quiz state
   const [quizMode, setQuizMode] = useState<boolean>(false);
   const [quizScope, setQuizScope] = useState<QuizScope>('all');
   const [quizIdx, setQuizIdx] = useState<number>(0);
@@ -135,6 +298,23 @@ export default function App() {
   const [quizFirstTryCount, setQuizFirstTryCount] = useState<number>(0);
   const [quizAttemptedCount, setQuizAttemptedCount] = useState<number>(0);
   const [quizStreak, setQuizStreak] = useState<number>(0);
+
+  // Epidemiology Dual Blind Quiz state (Mode A: Pathfinding 18 + Mode B: Bias Spotter 10)
+  const [epiQuizKind, setEpiQuizKind] = useState<EpiQuizModeKind>('path');
+  const [epiPathScope, setEpiPathScope] = useState<EpiPathScope>('all');
+  const [epiPathIdx, setEpiPathIdx] = useState<number>(0);
+  const [epiSolvedSteps, setEpiSolvedSteps] = useState<string[]>([]);
+  const [epiWrongHint, setEpiWrongHint] = useState<string | null>(null);
+  const [epiWrongFlashId, setEpiWrongFlashId] = useState<string | null>(null);
+  const [epiHadMistake, setEpiHadMistake] = useState<boolean>(false);
+  const [epiFirstTryCount, setEpiFirstTryCount] = useState<number>(0);
+  const [epiAttemptedCount, setEpiAttemptedCount] = useState<number>(0);
+  const [epiStreak, setEpiStreak] = useState<number>(0);
+
+  const [biasIdx, setBiasIdx] = useState<number>(0);
+  const [biasPickedId, setBiasPickedId] = useState<string | null>(null);
+  const [biasCorrectCount, setBiasCorrectCount] = useState<number>(0);
+  const [biasAttemptedCount, setBiasAttemptedCount] = useState<number>(0);
 
   // Toast
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -148,10 +328,90 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toastMsg]);
 
-  // Global keyboard shortcuts (layered Esc dismissal + search focus + view switch + fit + mask)
+  const handleChangeDiscipline = useCallback(
+    (nextDisc: Discipline, targetView?: AnyWorkbenchView) => {
+      if (quizMode) setQuizMode(false);
+      setDrawerTarget(null);
+      setSearchHitNodeId(null);
+      setDiscipline(nextDisc);
+      const nextView =
+        targetView ??
+        lastViewByDisc[nextDisc] ??
+        (nextDisc === 'epi' ? 'epi_design' : 'hypothesis');
+      setActiveView(nextView);
+      setLastViewByDisc((prev) => ({ ...prev, [nextDisc]: nextView }));
+      setFitTrigger((v) => v + 1);
+      try {
+        window.localStorage.setItem('medstats_discipline_v1', nextDisc);
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          const url = new URL(window.location.href);
+          url.searchParams.set('subject', nextDisc);
+          window.history.replaceState({}, '', url.toString());
+        }
+      } catch {
+        // ignore
+      }
+      showToast(
+        nextDisc === 'epi'
+          ? '已切至【流行病学工作台】（第 1~8 章 · 3 棵菱形树 + 偏倚诊断矩阵）'
+          : '已切至【医学统计学工作台】（第 5/6/8 章 · 假设检验 + 参数估计）'
+      );
+    },
+    [lastViewByDisc, quizMode, showToast]
+  );
+
+  const handleChangeView = useCallback(
+    (v: AnyWorkbenchView) => {
+      if (quizMode) setQuizMode(false);
+      const d = disciplineOfView(v);
+      if (d !== discipline) setDiscipline(d);
+      setActiveView(v);
+      setLastViewByDisc((prev) => ({ ...prev, [d]: v }));
+      setDrawerTarget(null);
+      setFitTrigger((t) => t + 1);
+    },
+    [discipline, quizMode]
+  );
+
+  // Bidirectional Cross-Discipline Jump (Epi <-> MedStats)
+  const handleJumpToNode = useCallback(
+    (targetDisc: Discipline, targetView: AnyWorkbenchView, nodeId: string) => {
+      setQuizMode(false);
+      setDiscipline(targetDisc);
+      setActiveView(targetView);
+      setLastViewByDisc((prev) => ({ ...prev, [targetDisc]: targetView }));
+      if (isTreeView(targetView)) {
+        const cfg = TREE_CONFIGS[targetView];
+        setExpandedByView((prev) => ({
+          ...prev,
+          [targetView]: expandAncestors(nodeId, cfg.nodeMap, prev[targetView]),
+        }));
+        setSelectedByView((prev) => ({ ...prev, [targetView]: nodeId }));
+        const spec = cfg.nodeMap[nodeId];
+        if (spec) {
+          setDrawerTarget({ kind: 'node', node: spec });
+          showToast(
+            `⇄ 已直达【${targetDisc === 'epi' ? '流行病学' : '医学统计学'}】${spec.title}`
+          );
+        }
+      }
+      setSearchHitNodeId(nodeId);
+      setFocusNodeId(nodeId);
+      setFocusNonce((v) => v + 1);
+    },
+    [showToast]
+  );
+
+  const handleCrossLink = useCallback(
+    (link: CrossDisciplineLink) => {
+      handleJumpToNode(link.discipline, link.view, link.nodeId);
+    },
+    [handleJumpToNode]
+  );
+
+  // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+K / Cmd+K focuses search from anywhere
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -160,7 +420,6 @@ export default function App() {
       }
 
       if (e.key === 'Escape') {
-        // Strictly close only the top-most active layer
         if (helpOpen) {
           setHelpOpen(false);
           return;
@@ -169,17 +428,24 @@ export default function App() {
           setValidatorOpen(false);
           return;
         }
+        if (epiValidatorOpen) {
+          setEpiValidatorOpen(false);
+          return;
+        }
         if (powerSimOpen) {
           setPowerSimOpen(false);
+          return;
+        }
+        if (epiSimOpen) {
+          setEpiSimOpen(false);
           return;
         }
         if (drawerTarget) {
           setDrawerTarget(null);
           return;
         }
-        if (htSelectedId || ciSelectedId || searchHitNodeId) {
-          setHtSelectedId(null);
-          setCiSelectedId(null);
+        if (isTreeView(activeView) && (selectedByView[activeView] || searchHitNodeId)) {
+          setSelectedByView((prev) => ({ ...prev, [activeView]: null }));
           setSearchHitNodeId(null);
         }
         return;
@@ -189,7 +455,8 @@ export default function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      const modalOpen = helpOpen || validatorOpen || powerSimOpen;
+      const modalOpen =
+        helpOpen || validatorOpen || epiValidatorOpen || powerSimOpen || epiSimOpen;
       if (modalOpen) return;
 
       if (e.key === '/') {
@@ -205,23 +472,19 @@ export default function App() {
         return;
       }
       if (e.key === '1') {
-        if (quizMode) setQuizMode(false);
-        setActiveView('hypothesis');
-        setDrawerTarget(null);
-        setFitTrigger((t) => t + 1);
+        handleChangeView(discipline === 'epi' ? 'epi_design' : 'hypothesis');
         return;
       }
       if (e.key === '2') {
-        if (quizMode) setQuizMode(false);
-        setActiveView('ci');
-        setDrawerTarget(null);
-        setFitTrigger((t) => t + 1);
+        handleChangeView(discipline === 'epi' ? 'epi_freq' : 'ci');
         return;
       }
       if (e.key === '3') {
-        if (quizMode) setQuizMode(false);
-        setActiveView('equivalence');
-        setDrawerTarget(null);
+        handleChangeView(discipline === 'epi' ? 'epi_screen' : 'equivalence');
+        return;
+      }
+      if (e.key === '4' && discipline === 'epi') {
+        handleChangeView('epi_bias');
         return;
       }
       if (e.key.toLowerCase() === 'm') {
@@ -234,25 +497,42 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    helpOpen,
-    validatorOpen,
-    powerSimOpen,
+    activeView,
+    discipline,
     drawerTarget,
-    htSelectedId,
-    ciSelectedId,
+    epiSimOpen,
+    epiValidatorOpen,
+    handleChangeView,
+    helpOpen,
+    powerSimOpen,
     searchHitNodeId,
-    quizMode,
+    selectedByView,
     showToast,
+    validatorOpen,
   ]);
 
-  const openSimulator = useCallback((tab?: SimulatorTab) => {
-    const targetTab: SimulatorTab = tab ?? (activeView === 'ci' ? 'ci_precision' : 'power');
-    setPowerSimTab(targetTab);
-    setPowerSimNonce((v) => v + 1);
-    setPowerSimOpen(true);
-  }, [activeView]);
+  const openStatsSimulator = useCallback(
+    (tab?: SimulatorTab) => {
+      const targetTab: SimulatorTab = tab ?? (activeView === 'ci' ? 'ci_precision' : 'power');
+      setPowerSimTab(targetTab);
+      setPowerSimNonce((v) => v + 1);
+      setPowerSimOpen(true);
+    },
+    [activeView]
+  );
 
-  // Full-text search across View 1 + View 2 + all 14 decoupled aux topics
+  const openEpiSimulator = useCallback(
+    (tab?: EpiSimulatorTab) => {
+      const targetTab: EpiSimulatorTab =
+        tab ?? (activeView === 'epi_bias' ? 'confounding' : 'screening_roc');
+      setEpiSimTab(targetTab);
+      setEpiSimNonce((v) => v + 1);
+      setEpiSimOpen(true);
+    },
+    [activeView]
+  );
+
+  // Full-text search across ALL 5 trees + ALL 30 decoupled aux topics (prioritize current discipline)
   const searchResults = useMemo<SearchResultItem[]>(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -279,13 +559,26 @@ export default function App() {
       return blob.includes(q);
     };
 
-    for (const n of HYPOTHESIS_NODES) {
-      if (matchNode(n)) hits.push({ kind: 'node', view: 'hypothesis', nodeId: n.id });
+    const orderedTreeIds: TreeViewId[] =
+      discipline === 'epi'
+        ? ['epi_design', 'epi_freq', 'epi_screen', 'hypothesis', 'ci']
+        : ['hypothesis', 'ci', 'epi_design', 'epi_freq', 'epi_screen'];
+
+    for (const vid of orderedTreeIds) {
+      const cfg = TREE_CONFIGS[vid];
+      for (const n of cfg.nodes) {
+        if (matchNode(n)) {
+          hits.push({ kind: 'node', discipline: cfg.discipline, view: vid, nodeId: n.id });
+        }
+      }
     }
-    for (const n of CI_NODES) {
-      if (matchNode(n)) hits.push({ kind: 'node', view: 'ci', nodeId: n.id });
-    }
-    for (const aux of AUX_TOPIC_LIST) {
+
+    const orderedAux =
+      discipline === 'epi'
+        ? [...EPI_AUX_TOPIC_LIST, ...AUX_TOPIC_LIST]
+        : ALL_AUX_LIST;
+
+    for (const aux of orderedAux) {
       const we = aux.detail.workedExample;
       const blob = [
         aux.title,
@@ -304,6 +597,7 @@ export default function App() {
       if (blob.includes(q)) {
         hits.push({
           kind: 'aux',
+          discipline: aux.discipline ?? disciplineOfView(aux.anchorView),
           view: aux.anchorView,
           nodeId: aux.anchorNodeId,
           auxId: aux.id,
@@ -311,32 +605,34 @@ export default function App() {
       }
     }
     return hits;
-  }, [searchQuery]);
+  }, [searchQuery, discipline]);
 
   const jumpToSearchHit = useCallback((item: SearchResultItem) => {
     setQuizMode(false);
+    setDiscipline(item.discipline);
     setActiveView(item.view);
+    setLastViewByDisc((prev) => ({ ...prev, [item.discipline]: item.view }));
     setSearchHitNodeId(item.nodeId);
-    if (item.view === 'hypothesis') {
-      setHtExpanded((prev) => expandAncestors(item.nodeId, HYPOTHESIS_NODE_MAP, prev));
-      setHtSelectedId(item.nodeId);
-    } else if (item.view === 'ci') {
-      setCiExpanded((prev) => expandAncestors(item.nodeId, CI_NODE_MAP, prev));
-      setCiSelectedId(item.nodeId);
+    if (isTreeView(item.view)) {
+      const targetTree = item.view;
+      const cfg = TREE_CONFIGS[targetTree];
+      setExpandedByView((prev) => ({
+        ...prev,
+        [targetTree]: expandAncestors(item.nodeId, cfg.nodeMap, prev[targetTree]),
+      }));
+      setSelectedByView((prev) => ({ ...prev, [targetTree]: item.nodeId }));
     }
     setFocusNodeId(item.nodeId);
     setFocusNonce((v) => v + 1);
-    if (item.kind === 'aux' && item.auxId && AUX_TOPICS[item.auxId]) {
-      setDrawerTarget({ kind: 'aux', topic: AUX_TOPICS[item.auxId] });
+    if (item.kind === 'aux' && item.auxId && ALL_AUX_TOPICS[item.auxId]) {
+      setDrawerTarget({ kind: 'aux', topic: ALL_AUX_TOPICS[item.auxId] });
     }
   }, []);
 
   const handleSearchChange = (q: string) => {
     setSearchQuery(q);
     setSearchIdx(0);
-    if (!q.trim()) {
-      setSearchHitNodeId(null);
-    }
+    if (!q.trim()) setSearchHitNodeId(null);
   };
 
   useEffect(() => {
@@ -355,7 +651,7 @@ export default function App() {
     jumpToSearchHit(searchResults[next]);
   };
 
-  // Filtered Blind Quiz pool
+  /* ===================== MEDSTATS BLIND QUIZ ===================== */
   const filteredQuizList = useMemo(() => {
     if (quizScope === 'all') return QUIZ_BANK;
     return QUIZ_BANK.filter((q) => q.targetView === quizScope);
@@ -363,9 +659,10 @@ export default function App() {
 
   const safeQuizIdx = quizIdx % Math.max(1, filteredQuizList.length);
   const activeQuiz = filteredQuizList[safeQuizIdx] ?? QUIZ_BANK[0];
-  const quizCompleted = quizMode && quizSolvedSteps.length >= activeQuiz.targetPath.length;
+  const quizCompleted =
+    quizMode && discipline === 'stats' && quizSolvedSteps.length >= activeQuiz.targetPath.length;
 
-  const startQuizQuestion = useCallback(
+  const startStatsQuizQuestion = useCallback(
     (idx: number, scopeOverride?: QuizScope) => {
       const sc = scopeOverride ?? quizScope;
       const list = sc === 'all' ? QUIZ_BANK : QUIZ_BANK.filter((q) => q.targetView === sc);
@@ -376,75 +673,189 @@ export default function App() {
       setQuizWrongFlashId(null);
       setQuizHadMistake(false);
       setDrawerTarget(null);
-      setHtSelectedId(null);
-      setCiSelectedId(null);
+      setSelectedByView((prev) => ({ ...prev, hypothesis: null, ci: null }));
       setActiveView(q.targetView);
 
       if (q.targetView === 'hypothesis') {
-        setHtExpanded({
-          ht_entry: true,
-          ht_var_type: true,
-          ht_quant: false,
-          ht_qual: false,
-          ht_ind_t: false,
-          ht_chi_2x2: false,
-          ht_mcnemar: false,
-        });
+        setExpandedByView((prev) => ({
+          ...prev,
+          hypothesis: {
+            ht_entry: true,
+            ht_var_type: true,
+            ht_quant: false,
+            ht_qual: false,
+            ht_ind_t: false,
+            ht_chi_2x2: false,
+            ht_mcnemar: false,
+          },
+        }));
       } else {
-        setCiExpanded({
-          ci_entry: true,
-          ci_sampling: false,
-          ci_hub: false,
-          ci_mean_branch: false,
-        });
+        setExpandedByView((prev) => ({
+          ...prev,
+          ci: {
+            ci_entry: true,
+            ci_sampling: false,
+            ci_hub: false,
+            ci_mean_branch: false,
+          },
+        }));
       }
       setFitTrigger((v) => v + 1);
     },
     [quizScope]
   );
 
+  /* ===================== EPIDEMIOLOGY DUAL BLIND QUIZ ===================== */
+  const filteredEpiQuizList = useMemo(() => {
+    if (epiPathScope === 'all') return EPI_PATH_QUIZ_BANK;
+    return EPI_PATH_QUIZ_BANK.filter((q) => q.targetView === epiPathScope);
+  }, [epiPathScope]);
+
+  const safeEpiPathIdx = epiPathIdx % Math.max(1, filteredEpiQuizList.length);
+  const activeEpiQuiz = filteredEpiQuizList[safeEpiPathIdx] ?? EPI_PATH_QUIZ_BANK[0];
+  const epiQuizCompleted =
+    quizMode &&
+    discipline === 'epi' &&
+    epiQuizKind === 'path' &&
+    epiSolvedSteps.length >= activeEpiQuiz.targetPath.length;
+
+  const startEpiPathQuestion = useCallback(
+    (idx: number, scopeOverride?: EpiPathScope) => {
+      const sc = scopeOverride ?? epiPathScope;
+      const list =
+        sc === 'all'
+          ? EPI_PATH_QUIZ_BANK
+          : EPI_PATH_QUIZ_BANK.filter((q) => q.targetView === sc);
+      const q = list[idx % Math.max(1, list.length)] ?? EPI_PATH_QUIZ_BANK[0];
+      setEpiPathIdx(idx % Math.max(1, list.length));
+      setEpiSolvedSteps([]);
+      setEpiWrongHint(null);
+      setEpiWrongFlashId(null);
+      setEpiHadMistake(false);
+      setDrawerTarget(null);
+      setSelectedByView((prev) => ({
+        ...prev,
+        epi_design: null,
+        epi_freq: null,
+        epi_screen: null,
+      }));
+      setActiveView(q.targetView);
+
+      if (q.targetView === 'epi_design') {
+        setExpandedByView((prev) => ({
+          ...prev,
+          epi_design: {
+            ed_entry: true,
+            ed_intervene: true,
+            ed_obs: false,
+            ed_exp: false,
+            ed_desc: false,
+            ed_analytic: false,
+            ed_cohort: false,
+            ed_cc: false,
+          },
+        }));
+      } else if (q.targetView === 'epi_freq') {
+        setExpandedByView((prev) => ({
+          ...prev,
+          epi_freq: {
+            ef_entry: true,
+            ef_inc_group: false,
+            ef_prev_group: false,
+            ef_mort_group: false,
+            ef_burden_group: false,
+          },
+        }));
+      } else {
+        setExpandedByView((prev) => ({
+          ...prev,
+          epi_screen: {
+            es_entry: true,
+            es_validity_group: false,
+          },
+        }));
+      }
+      setFitTrigger((v) => v + 1);
+    },
+    [epiPathScope]
+  );
+
+  const safeBiasIdx = biasIdx % BIAS_SPOTTER_BANK.length;
+  const activeBiasQuestion = BIAS_SPOTTER_BANK[safeBiasIdx];
+
   const handleToggleQuiz = () => {
     if (quizMode) {
       setQuizMode(false);
       setQuizWrongHint(null);
-      setHtExpanded(DEFAULT_HT_EXPANDED);
-      setCiExpanded(DEFAULT_CI_EXPANDED);
-      setHtSelectedId(null);
-      setCiSelectedId(null);
+      setEpiWrongHint(null);
+      setExpandedByView({
+        hypothesis: DEFAULT_HT_EXPANDED,
+        ci: DEFAULT_CI_EXPANDED,
+        epi_design: DEFAULT_ED_EXPANDED,
+        epi_freq: DEFAULT_EF_EXPANDED,
+        epi_screen: DEFAULT_ES_EXPANDED,
+      });
+      setSelectedByView({
+        hypothesis: null,
+        ci: null,
+        epi_design: null,
+        epi_freq: null,
+        epi_screen: null,
+      });
       setFitTrigger((v) => v + 1);
-      showToast('已退出听题寻路盲测模式');
-    } else {
+      showToast('已退出盲测刷题模式');
+      return;
+    }
+
+    setQuizMode(true);
+    if (discipline === 'stats') {
       const initialScope: QuizScope = activeView === 'ci' ? 'ci' : 'all';
       setQuizScope(initialScope);
-      setQuizMode(true);
-      startQuizQuestion(0, initialScope);
-      showToast('已进入听题寻路盲测（涵盖假设检验 + 参数估计）：请逐层点选节点！');
+      startStatsQuizQuestion(0, initialScope);
+      showToast('已进入医学统计学盲测：请逐层点选蓝框候选节点！');
+    } else {
+      if (activeView === 'epi_bias') {
+        setEpiQuizKind('bias');
+        setBiasPickedId(null);
+        showToast('已进入流行病学【偏倚抓虫挑战】：读方案揪出系统偏倚！');
+      } else {
+        const sc: EpiPathScope =
+          activeView === 'epi_freq'
+            ? 'epi_freq'
+            : activeView === 'epi_screen'
+              ? 'epi_screen'
+              : 'all';
+        setEpiQuizKind('path');
+        setEpiPathScope(sc);
+        startEpiPathQuestion(0, sc);
+        showToast('已进入流行病学盲测（支持听题寻路 + 偏倚抓虫双模式）！');
+      }
     }
   };
 
-  const handleQuizNodeClick = useCallback(
+  const handleStatsQuizNodeClick = useCallback(
     (nodeId: string) => {
       const isCiQuiz = activeQuiz.targetView === 'ci';
-      const qMap = isCiQuiz ? CI_NODE_MAP : HYPOTHESIS_NODE_MAP;
-      const qConv: readonly string[] = isCiQuiz ? CI_CONVERGE_IDS : HT_CONVERGE_IDS;
+      const qView: TreeViewId = isCiQuiz ? 'ci' : 'hypothesis';
+      const cfg = TREE_CONFIGS[qView];
       const ignoreRoots = isCiQuiz ? ['ci_entry'] : ['ht_entry', 'ht_var_type'];
 
       if (quizCompleted) {
-        const spec = qMap[nodeId];
+        const spec = cfg.nodeMap[nodeId];
         if (spec) setDrawerTarget({ kind: 'node', node: spec });
         return;
       }
 
       const stepIdx = quizSolvedSteps.length;
       const expectedNodeId = activeQuiz.targetPath[stepIdx];
-      const expectedParentId = qMap[expectedNodeId]?.parentId;
-      const clickedSpec = qMap[nodeId];
+      const expectedParentId = cfg.nodeMap[expectedNodeId]?.parentId;
+      const clickedSpec = cfg.nodeMap[nodeId];
       if (!clickedSpec) return;
 
       if (
         ignoreRoots.includes(nodeId) ||
         quizSolvedSteps.includes(nodeId) ||
-        qConv.includes(nodeId)
+        cfg.convergeIds.includes(nodeId)
       ) {
         return;
       }
@@ -456,8 +867,7 @@ export default function App() {
         setQuizWrongFlashId(null);
 
         if (nextSolved.length >= activeQuiz.targetPath.length) {
-          if (isCiQuiz) setCiSelectedId(nodeId);
-          else setHtSelectedId(nodeId);
+          setSelectedByView((prev) => ({ ...prev, [qView]: nodeId }));
           setQuizAttemptedCount((c) => c + 1);
           if (!quizHadMistake) {
             setQuizFirstTryCount((c) => c + 1);
@@ -467,8 +877,10 @@ export default function App() {
           }
           showToast('🎉 选法正确！完整因果闭环已点亮');
         } else {
-          if (isCiQuiz) setCiExpanded((prev) => ({ ...prev, [nodeId]: true }));
-          else setHtExpanded((prev) => ({ ...prev, [nodeId]: true }));
+          setExpandedByView((prev) => ({
+            ...prev,
+            [qView]: { ...prev[qView], [nodeId]: true },
+          }));
         }
         setFitTrigger((v) => v + 1);
       } else {
@@ -479,7 +891,7 @@ export default function App() {
         const hint =
           activeQuiz.wrongHints[nodeId] ||
           (clickedSpec.parentId !== expectedParentId
-            ? `请先在当前蓝框候选层级（${qMap[expectedParentId ?? '']?.title ?? '当前分支'} 的子节点）中做选择！`
+            ? `请先在当前蓝框候选层级（${cfg.nodeMap[expectedParentId ?? '']?.title ?? '当前分支'} 的子节点）中做选择！`
             : activeQuiz.defaultWrongHint);
         setQuizWrongHint(hint);
       }
@@ -487,121 +899,234 @@ export default function App() {
     [activeQuiz, quizCompleted, quizHadMistake, quizSolvedSteps, showToast]
   );
 
-  // Active tree specs depending on View 1 vs View 2
-  const isHtView = activeView === 'hypothesis';
-  const curNodes = isHtView ? HYPOTHESIS_NODES : CI_NODES;
-  const curNodeMap = isHtView ? HYPOTHESIS_NODE_MAP : CI_NODE_MAP;
-  const curExpanded = isHtView ? htExpanded : ciExpanded;
-  const curConvergeIds = isHtView ? HT_CONVERGE_IDS : CI_CONVERGE_IDS;
-  const curSelectedId = isHtView ? htSelectedId : ciSelectedId;
+  const handleEpiQuizNodeClick = useCallback(
+    (nodeId: string) => {
+      const qView: EpiTreeView = activeEpiQuiz.targetView;
+      const cfg = TREE_CONFIGS[qView];
+      const ignoreRoots =
+        qView === 'epi_design'
+          ? ['ed_entry', 'ed_intervene']
+          : qView === 'epi_freq'
+            ? ['ef_entry']
+            : ['es_entry'];
+
+      if (epiQuizCompleted) {
+        const spec = cfg.nodeMap[nodeId];
+        if (spec) setDrawerTarget({ kind: 'node', node: spec });
+        return;
+      }
+
+      const stepIdx = epiSolvedSteps.length;
+      const expectedNodeId = activeEpiQuiz.targetPath[stepIdx];
+      const expectedParentId = cfg.nodeMap[expectedNodeId]?.parentId;
+      const clickedSpec = cfg.nodeMap[nodeId];
+      if (!clickedSpec) return;
+
+      if (
+        ignoreRoots.includes(nodeId) ||
+        epiSolvedSteps.includes(nodeId) ||
+        cfg.convergeIds.includes(nodeId)
+      ) {
+        return;
+      }
+
+      if (nodeId === expectedNodeId) {
+        const nextSolved = [...epiSolvedSteps, nodeId];
+        setEpiSolvedSteps(nextSolved);
+        setEpiWrongHint(null);
+        setEpiWrongFlashId(null);
+
+        if (nextSolved.length >= activeEpiQuiz.targetPath.length) {
+          setSelectedByView((prev) => ({ ...prev, [qView]: nodeId }));
+          setEpiAttemptedCount((c) => c + 1);
+          if (!epiHadMistake) {
+            setEpiFirstTryCount((c) => c + 1);
+            setEpiStreak((s) => s + 1);
+          } else {
+            setEpiStreak(0);
+          }
+          showToast('🎉 寻路正确！流行病学决策闭环已点亮');
+        } else {
+          setExpandedByView((prev) => ({
+            ...prev,
+            [qView]: { ...prev[qView], [nodeId]: true },
+          }));
+        }
+        setFitTrigger((v) => v + 1);
+      } else {
+        setEpiHadMistake(true);
+        setEpiWrongFlashId(nodeId);
+        window.setTimeout(() => setEpiWrongFlashId(null), 500);
+
+        const hint =
+          activeEpiQuiz.wrongHints[nodeId] ||
+          (clickedSpec.parentId !== expectedParentId
+            ? `请先在当前蓝框候选层级（${cfg.nodeMap[expectedParentId ?? '']?.title ?? '当前分支'} 的子节点）中做选择！`
+            : activeEpiQuiz.defaultWrongHint);
+        setEpiWrongHint(hint);
+      }
+    },
+    [activeEpiQuiz, epiHadMistake, epiQuizCompleted, epiSolvedSteps, showToast]
+  );
+
+  // Active tree config when on a canvas view
+  const activeTreeId: TreeViewId | null = isTreeView(activeView) ? activeView : null;
+  const activeTreeCfg = activeTreeId ? TREE_CONFIGS[activeTreeId] : null;
+  const curSelectedId = activeTreeId ? selectedByView[activeTreeId] : null;
+  const curExpanded = activeTreeId ? expandedByView[activeTreeId] : {};
 
   const activeConvergenceProfile = useMemo<DynamicConvergenceProfile>(() => {
-    if (isHtView) {
-      const sel = curSelectedId ? HYPOTHESIS_NODE_MAP[curSelectedId] : undefined;
-      return sel?.convergenceProfile ?? HT_DEFAULT_PROFILE;
-    }
-    const sel = curSelectedId ? CI_NODE_MAP[curSelectedId] : undefined;
-    return sel?.convergenceProfile ?? CI_DEFAULT_PROFILE;
-  }, [isHtView, curSelectedId]);
+    if (!activeTreeCfg) return HT_DEFAULT_PROFILE;
+    const sel = curSelectedId ? activeTreeCfg.nodeMap[curSelectedId] : undefined;
+    return sel?.convergenceProfile ?? activeTreeCfg.defaultProfile;
+  }, [activeTreeCfg, curSelectedId]);
+
+  const isStatsQuizCanvas =
+    quizMode && discipline === 'stats' && activeView === activeQuiz.targetView;
+  const isEpiPathQuizCanvas =
+    quizMode &&
+    discipline === 'epi' &&
+    epiQuizKind === 'path' &&
+    activeView === activeEpiQuiz.targetView;
+  const isActiveCanvasQuiz = isStatsQuizCanvas || isEpiPathQuizCanvas;
 
   const highlightNodeIds = useMemo(() => {
-    if (quizMode && activeView === activeQuiz.targetView) {
-      const qMap = activeQuiz.targetView === 'ci' ? CI_NODE_MAP : HYPOTHESIS_NODE_MAP;
-      const qConv = activeQuiz.targetView === 'ci' ? CI_CONVERGE_IDS : HT_CONVERGE_IDS;
+    if (isStatsQuizCanvas) {
+      const cfg = TREE_CONFIGS[activeQuiz.targetView];
       if (quizCompleted) {
         const leaf = activeQuiz.targetPath[activeQuiz.targetPath.length - 1];
-        return computeCausalPath(leaf, qMap, qConv);
+        return computeCausalPath(leaf, cfg.nodeMap, cfg.convergeIds);
       }
       if (quizSolvedSteps.length === 0) return new Set<string>();
-      const prefixRoots =
+      const prefix =
         activeQuiz.targetView === 'ci' ? ['ci_entry'] : ['ht_entry', 'ht_var_type'];
-      return new Set<string>([...prefixRoots, ...quizSolvedSteps]);
+      return new Set<string>([...prefix, ...quizSolvedSteps]);
     }
-    if (!curSelectedId) return new Set<string>();
-    return computeCausalPath(curSelectedId, curNodeMap, curConvergeIds);
+    if (isEpiPathQuizCanvas) {
+      const cfg = TREE_CONFIGS[activeEpiQuiz.targetView];
+      if (epiQuizCompleted) {
+        const leaf = activeEpiQuiz.targetPath[activeEpiQuiz.targetPath.length - 1];
+        return computeCausalPath(leaf, cfg.nodeMap, cfg.convergeIds);
+      }
+      if (epiSolvedSteps.length === 0) return new Set<string>();
+      const prefix =
+        activeEpiQuiz.targetView === 'epi_design'
+          ? ['ed_entry', 'ed_intervene']
+          : activeEpiQuiz.targetView === 'epi_freq'
+            ? ['ef_entry']
+            : ['es_entry'];
+      return new Set<string>([...prefix, ...epiSolvedSteps]);
+    }
+    if (!activeTreeCfg || !curSelectedId) return new Set<string>();
+    return computeCausalPath(curSelectedId, activeTreeCfg.nodeMap, activeTreeCfg.convergeIds);
   }, [
-    quizMode,
-    activeView,
+    activeEpiQuiz,
     activeQuiz,
+    activeTreeCfg,
+    curSelectedId,
+    epiQuizCompleted,
+    epiSolvedSteps,
+    isEpiPathQuizCanvas,
+    isStatsQuizCanvas,
     quizCompleted,
     quizSolvedSteps,
-    curSelectedId,
-    curNodeMap,
-    curConvergeIds,
   ]);
 
   const syllabusDimIds = useMemo(() => {
     const dim = new Set<string>();
-    if (syllabusFilter === 'all') return dim;
-    for (const n of curNodes) {
+    if (!activeTreeCfg || syllabusFilter === 'all') return dim;
+    for (const n of activeTreeCfg.nodes) {
       if (syllabusFilter === 'master' && n.level !== 'master') dim.add(n.id);
       else if (syllabusFilter === 'mf' && n.level === 'know') dim.add(n.id);
     }
     return dim;
-  }, [curNodes, syllabusFilter]);
+  }, [activeTreeCfg, syllabusFilter]);
 
   const quizNextParentId = useMemo(() => {
-    if (!quizMode || quizCompleted || activeView !== activeQuiz.targetView) return null;
-    const qMap = activeQuiz.targetView === 'ci' ? CI_NODE_MAP : HYPOTHESIS_NODE_MAP;
-    const nextTargetId = activeQuiz.targetPath[quizSolvedSteps.length];
-    return qMap[nextTargetId]?.parentId ?? null;
-  }, [quizMode, quizCompleted, activeView, activeQuiz, quizSolvedSteps]);
+    if (isStatsQuizCanvas && !quizCompleted) {
+      const cfg = TREE_CONFIGS[activeQuiz.targetView];
+      const nextTargetId = activeQuiz.targetPath[quizSolvedSteps.length];
+      return cfg.nodeMap[nextTargetId]?.parentId ?? null;
+    }
+    if (isEpiPathQuizCanvas && !epiQuizCompleted) {
+      const cfg = TREE_CONFIGS[activeEpiQuiz.targetView];
+      const nextTargetId = activeEpiQuiz.targetPath[epiSolvedSteps.length];
+      return cfg.nodeMap[nextTargetId]?.parentId ?? null;
+    }
+    return null;
+  }, [
+    activeEpiQuiz,
+    activeQuiz,
+    epiQuizCompleted,
+    epiSolvedSteps,
+    isEpiPathQuizCanvas,
+    isStatsQuizCanvas,
+    quizCompleted,
+    quizSolvedSteps,
+  ]);
 
   const { rfNodes, rfEdges } = useMemo(() => {
-    if (activeView === 'equivalence') return { rfNodes: [], rfEdges: [] };
+    if (!activeTreeCfg) return { rfNodes: [], rfEdges: [] };
     return buildVerticalDiamondGraph({
-      nodes: curNodes,
-      nodeMap: curNodeMap,
+      nodes: activeTreeCfg.nodes,
+      nodeMap: activeTreeCfg.nodeMap,
       expanded: curExpanded,
-      convergeIds: curConvergeIds,
+      convergeIds: activeTreeCfg.convergeIds,
       selectedNodeId: curSelectedId,
       highlightNodeIds,
       syllabusDimIds,
       searchHitId: searchHitNodeId,
       convergenceProfile: activeConvergenceProfile,
-      quizMode: quizMode && activeView === activeQuiz.targetView,
-      quizSolvedIds: new Set(quizSolvedSteps),
+      quizMode: isActiveCanvasQuiz,
+      quizSolvedIds: new Set(isEpiPathQuizCanvas ? epiSolvedSteps : quizSolvedSteps),
       quizNextParentId,
-      quizWrongNodeId: quizWrongFlashId,
+      quizWrongNodeId: isEpiPathQuizCanvas ? epiWrongFlashId : quizWrongFlashId,
     });
   }, [
-    activeView,
-    activeQuiz.targetView,
-    curNodes,
-    curNodeMap,
-    curExpanded,
-    curConvergeIds,
-    curSelectedId,
-    highlightNodeIds,
-    syllabusDimIds,
-    searchHitNodeId,
     activeConvergenceProfile,
-    quizMode,
-    quizSolvedSteps,
+    activeTreeCfg,
+    curExpanded,
+    curSelectedId,
+    epiSolvedSteps,
+    epiWrongFlashId,
+    highlightNodeIds,
+    isActiveCanvasQuiz,
+    isEpiPathQuizCanvas,
     quizNextParentId,
+    quizSolvedSteps,
     quizWrongFlashId,
+    searchHitNodeId,
+    syllabusDimIds,
   ]);
 
   const handleToggleExpand = useCallback(
     (nodeId: string) => {
-      const setExp = isHtView ? setHtExpanded : setCiExpanded;
-      const map = curNodeMap;
-      setExp((prev) => {
+      if (!activeTreeId || !activeTreeCfg) return;
+      const map = activeTreeCfg.nodeMap;
+      setExpandedByView((allPrev) => {
+        const prev = allPrev[activeTreeId];
         const isOpen = !!prev[nodeId];
         if (isOpen) {
-          return collapseSubtree(nodeId, map, prev);
+          return { ...allPrev, [activeTreeId]: collapseSubtree(nodeId, map, prev) };
         }
         let next = { ...prev, [nodeId]: true };
-        if (accordionMode && isHtView) {
-          if (nodeId === 'ht_quant') next = collapseSubtree('ht_qual', map, next);
-          else if (nodeId === 'ht_qual') next = collapseSubtree('ht_quant', map, next);
-          else if (nodeId === 'ht_chi_2x2') next = collapseSubtree('ht_mcnemar', map, next);
-          else if (nodeId === 'ht_mcnemar') next = collapseSubtree('ht_chi_2x2', map, next);
+        if (accordionMode) {
+          if (activeTreeId === 'hypothesis') {
+            if (nodeId === 'ht_quant') next = collapseSubtree('ht_qual', map, next);
+            else if (nodeId === 'ht_qual') next = collapseSubtree('ht_quant', map, next);
+            else if (nodeId === 'ht_chi_2x2') next = collapseSubtree('ht_mcnemar', map, next);
+            else if (nodeId === 'ht_mcnemar') next = collapseSubtree('ht_chi_2x2', map, next);
+          } else if (activeTreeId === 'epi_design') {
+            if (nodeId === 'ed_obs') next = collapseSubtree('ed_exp', map, next);
+            else if (nodeId === 'ed_exp') next = collapseSubtree('ed_obs', map, next);
+            else if (nodeId === 'ed_cohort') next = collapseSubtree('ed_cc', map, next);
+            else if (nodeId === 'ed_cc') next = collapseSubtree('ed_cohort', map, next);
+          }
         }
-        return next;
+        return { ...allPrev, [activeTreeId]: next };
       });
     },
-    [accordionMode, curNodeMap, isHtView]
+    [accordionMode, activeTreeCfg, activeTreeId]
   );
 
   const handleOpenValidatorPreset = useCallback((preset?: PresetKey) => {
@@ -612,108 +1137,112 @@ export default function App() {
     setValidatorOpen(true);
   }, []);
 
+  const handleOpenEpiValidatorPreset = useCallback((preset?: string) => {
+    if (preset) {
+      setEpiValidatorPreset(preset as EpiPresetKey);
+      setEpiValidatorNonce((v) => v + 1);
+    }
+    setEpiValidatorOpen(true);
+  }, []);
+
   const handleOpenAux = useCallback((topicId: string, parentNode?: TreeNodeSpec) => {
-    const topic = AUX_TOPICS[topicId];
+    const topic = ALL_AUX_TOPICS[topicId];
     if (!topic) return;
     setDrawerTarget({ kind: 'aux', topic, parentNode });
   }, []);
 
   const handleCanvasNodeClick = useCallback(
     (nodeId: string) => {
-      if (quizMode && activeView === activeQuiz.targetView) {
-        handleQuizNodeClick(nodeId);
+      if (isStatsQuizCanvas) {
+        handleStatsQuizNodeClick(nodeId);
         return;
       }
-      const spec = curNodeMap[nodeId];
+      if (isEpiPathQuizCanvas) {
+        handleEpiQuizNodeClick(nodeId);
+        return;
+      }
+      if (!activeTreeId || !activeTreeCfg) return;
+      const spec = activeTreeCfg.nodeMap[nodeId];
       if (!spec) return;
 
-      if (isHtView) {
-        setHtSelectedId(nodeId);
-        if (spec.isTerminalMethod) {
-          showToast(`已高亮因果闭环：${spec.title} → 下方汇流卡已同步公式与 SPSS 要点`);
-        }
-      } else {
-        setCiSelectedId(nodeId);
-        if (spec.isTerminalMethod) {
-          showToast(`已高亮参数估计路径：${spec.title} → 下方汇流卡已同步 SE 与注意事项`);
-        }
+      setSelectedByView((prev) => ({ ...prev, [activeTreeId]: nodeId }));
+      if (spec.isTerminalMethod) {
+        showToast(`已高亮因果闭环：${spec.title} → 下方汇流卡已同步公式与要点`);
       }
       setDrawerTarget({ kind: 'node', node: spec });
     },
-    [activeQuiz.targetView, activeView, curNodeMap, handleQuizNodeClick, isHtView, quizMode, showToast]
+    [
+      activeTreeCfg,
+      activeTreeId,
+      handleEpiQuizNodeClick,
+      handleStatsQuizNodeClick,
+      isEpiPathQuizCanvas,
+      isStatsQuizCanvas,
+      showToast,
+    ]
   );
 
   const canvasCallbacks = useMemo<CanvasCallbacks>(
     () => ({
       onNodeClick: handleCanvasNodeClick,
-      onPaneClick: () => {
-        setDrawerTarget(null);
-      },
+      onPaneClick: () => setDrawerTarget(null),
       onToggleExpand: handleToggleExpand,
       onOpenAux: (topicId) => {
-        const parentNode = curSelectedId ? curNodeMap[curSelectedId] : undefined;
+        const parentNode =
+          curSelectedId && activeTreeCfg ? activeTreeCfg.nodeMap[curSelectedId] : undefined;
         handleOpenAux(topicId, parentNode);
       },
       onOpenDetail: (nodeId) => {
-        const spec = curNodeMap[nodeId];
-        if (spec) {
-          setDrawerTarget({ kind: 'node', node: spec });
-        }
+        const spec = activeTreeCfg?.nodeMap[nodeId];
+        if (spec) setDrawerTarget({ kind: 'node', node: spec });
       },
       onOpenValidatorPreset: handleOpenValidatorPreset,
-      onOpenPowerSim: openSimulator,
-      onSwitchView: (v) => {
-        setActiveView(v);
-        setDrawerTarget(null);
-        setFitTrigger((t) => t + 1);
-      },
+      onOpenEpiValidatorPreset: handleOpenEpiValidatorPreset,
+      onOpenPowerSim: openStatsSimulator,
+      onOpenEpiSim: openEpiSimulator,
+      onSwitchView: handleChangeView,
+      onCrossLink: handleCrossLink,
       maskMode,
-      quizMode: quizMode && activeView === activeQuiz.targetView,
+      quizMode: isActiveCanvasQuiz,
     }),
     [
-      activeQuiz.targetView,
-      activeView,
-      curNodeMap,
+      activeTreeCfg,
       curSelectedId,
       handleCanvasNodeClick,
+      handleChangeView,
+      handleCrossLink,
       handleOpenAux,
+      handleOpenEpiValidatorPreset,
       handleOpenValidatorPreset,
       handleToggleExpand,
+      isActiveCanvasQuiz,
       maskMode,
-      openSimulator,
-      quizMode,
+      openEpiSimulator,
+      openStatsSimulator,
     ]
   );
 
-  // Quick-jump leaf method bar for View 1 & View 2
-  const jumpToHtLeaf = (leafId: string) => {
-    setHtExpanded((prev) => {
-      let base = accordionMode ? { ...DEFAULT_HT_EXPANDED } : { ...prev };
-      base = expandAncestors(leafId, HYPOTHESIS_NODE_MAP, base);
-      return base;
+  const jumpToQuickLeaf = (leafId: string) => {
+    if (!activeTreeId || !activeTreeCfg) return;
+    setExpandedByView((allPrev) => {
+      let base = accordionMode
+        ? { ...activeTreeCfg.defaultExpanded }
+        : { ...allPrev[activeTreeId] };
+      base = expandAncestors(leafId, activeTreeCfg.nodeMap, base);
+      return { ...allPrev, [activeTreeId]: base };
     });
-    setHtSelectedId(leafId);
-    const spec = HYPOTHESIS_NODE_MAP[leafId];
+    setSelectedByView((prev) => ({ ...prev, [activeTreeId]: leafId }));
+    const spec = activeTreeCfg.nodeMap[leafId];
     if (spec) showToast(`已推演完整闭环：${spec.title}`);
-  };
-
-  const jumpToCiLeaf = (leafId: string) => {
-    setCiExpanded((prev) => expandAncestors(leafId, CI_NODE_MAP, prev));
-    setCiSelectedId(leafId);
-    const spec = CI_NODE_MAP[leafId];
-    if (spec) showToast(`已推演参数估计闭环：${spec.title}`);
   };
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden bg-[#F4F7FA]">
       <TopCommandBar
+        discipline={discipline}
+        onChangeDiscipline={(d) => handleChangeDiscipline(d)}
         activeView={activeView}
-        onChangeView={(v) => {
-          if (quizMode) setQuizMode(false);
-          setActiveView(v);
-          setDrawerTarget(null);
-          setFitTrigger((t) => t + 1);
-        }}
+        onChangeView={handleChangeView}
         syllabusFilter={syllabusFilter}
         onChangeSyllabus={(f) => {
           setSyllabusFilter(f);
@@ -739,12 +1268,12 @@ export default function App() {
             try {
               window.localStorage.setItem('medstats_scroll_mode_v2', next);
             } catch {
-              // ignore storage errors in restricted contexts
+              // ignore
             }
             showToast(
               next === 'zoom'
-                ? '已切为「滚轮:缩放」：鼠标滚轮直接缩放、左键按住拖拽平移、触控板双指高灵敏捏合缩放'
-                : '已切为「触控/滚轮:平移」：触控板双指滑动/滚轮平移、双指高灵敏捏合或 Ctrl+滚轮缩放'
+                ? '已切为「滚轮:缩放」：滚轮直接缩放、左键拖拽平移、触控板双指捏合缩放'
+                : '已切为「触控/滚轮:平移」：双指滑动/滚轮平移、双指捏合或 Ctrl+滚轮缩放'
             );
             return next;
           });
@@ -767,42 +1296,49 @@ export default function App() {
         onSearchNext={handleSearchNext}
         hasActiveHighlight={!!curSelectedId}
         onClearHighlight={() => {
-          if (isHtView) setHtSelectedId(null);
-          else setCiSelectedId(null);
+          if (activeTreeId) {
+            setSelectedByView((prev) => ({ ...prev, [activeTreeId]: null }));
+          }
           setSearchHitNodeId(null);
         }}
         onExpandAll={() => {
-          if (isHtView) setHtExpanded(getAllExpanded(HYPOTHESIS_NODES));
-          else setCiExpanded(getAllExpanded(CI_NODES));
+          if (!activeTreeId || !activeTreeCfg) return;
+          setExpandedByView((prev) => ({
+            ...prev,
+            [activeTreeId]: getAllExpanded(activeTreeCfg.nodes),
+          }));
           setFitTrigger((t) => t + 1);
           showToast('已展开全部层级，自动重新排版防重叠');
         }}
         onCollapseDefault={() => {
-          if (isHtView) {
-            setHtExpanded(DEFAULT_HT_EXPANDED);
-            setHtSelectedId(null);
-          } else {
-            setCiExpanded(DEFAULT_CI_EXPANDED);
-            setCiSelectedId(null);
-          }
+          if (!activeTreeId || !activeTreeCfg) return;
+          setExpandedByView((prev) => ({
+            ...prev,
+            [activeTreeId]: activeTreeCfg.defaultExpanded,
+          }));
+          setSelectedByView((prev) => ({ ...prev, [activeTreeId]: null }));
           setFitTrigger((t) => t + 1);
           showToast('已收起至清爽默认层级');
         }}
         onFitView={() => setFitTrigger((t) => t + 1)}
-        onOpenValidator={() => setValidatorOpen(true)}
-        onOpenPowerSim={() => openSimulator()}
+        onOpenValidator={() =>
+          discipline === 'epi' ? setEpiValidatorOpen(true) : setValidatorOpen(true)
+        }
+        onOpenPowerSim={() =>
+          discipline === 'epi' ? openEpiSimulator() : openStatsSimulator()
+        }
         onOpenHelp={() => setHelpOpen(true)}
       />
 
-      {/* Slim Quick Deduction Bar (View 1: 10 Hypothesis Methods) */}
-      {activeView === 'hypothesis' && !quizMode && (
+      {/* Slim Quick Deduction Chips Bar (Works across all 5 vertical diamond trees!) */}
+      {activeTreeCfg && !quizMode && (
         <div className="relative z-20 bg-white/90 border-b border-slate-200 px-3 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto slim-scroll shrink-0">
           <span className="text-[11px] font-extrabold text-slate-500 whitespace-nowrap shrink-0">
-            ⚡ 10 大假设检验选法推演：
+            {activeTreeCfg.quickBarLabel}
           </span>
-          {HYPOTHESIS_TERMINAL_IDS.map((id) => {
-            const sp = HYPOTHESIS_NODE_MAP[id];
-            const active = htSelectedId === id;
+          {activeTreeCfg.terminalIds.map((id) => {
+            const sp = activeTreeCfg.nodeMap[id];
+            const active = curSelectedId === id;
             const shortTitle = sp.title
               .replace(/（.*）/g, '')
               .replace(/\(.*\)/g, '')
@@ -811,13 +1347,17 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => jumpToHtLeaf(id)}
+                onClick={() => jumpToQuickLeaf(id)}
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
                   active
                     ? 'bg-[#B91C3A] text-white border-[#B91C3A] shadow-xs'
                     : sp.theme === 'quant'
                       ? 'bg-indigo-50/70 text-indigo-900 border-indigo-200 hover:bg-indigo-100'
-                      : 'bg-orange-50/70 text-orange-900 border-orange-200 hover:bg-orange-100'
+                      : sp.theme === 'qual'
+                        ? 'bg-orange-50/70 text-orange-900 border-orange-200 hover:bg-orange-100'
+                        : sp.theme === 'warn'
+                          ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                          : 'bg-teal-50/80 text-teal-900 border-teal-200 hover:bg-teal-100'
                 }`}
               >
                 {shortTitle}
@@ -827,43 +1367,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Slim Quick Deduction Bar (View 2: Full 8 Parameter Estimation Paths) */}
-      {activeView === 'ci' && !quizMode && (
-        <div className="relative z-20 bg-white/90 border-b border-slate-200 px-3 sm:px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto slim-scroll shrink-0">
-          <span className="text-[11px] font-extrabold text-slate-500 whitespace-nowrap shrink-0">
-            ⚡ 参数估计 8 路径推演：
-          </span>
-          {CI_TERMINAL_IDS.map((id) => {
-            const sp = CI_NODE_MAP[id];
-            const active = ciSelectedId === id;
-            const shortTitle = sp.title.replace(/（.*）/g, '').replace(/\(.*\)/g, '');
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => jumpToCiLeaf(id)}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${
-                  active
-                    ? 'bg-[#B91C3A] text-white border-[#B91C3A] shadow-xs'
-                    : sp.theme === 'warn'
-                      ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                      : 'bg-teal-50/80 text-teal-900 border-teal-200 hover:bg-teal-100'
-                }`}
-              >
-                {shortTitle}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Module B: Blind Quiz Mode HUD (Hypothesis Testing + Parameter Estimation!) */}
-      {quizMode && (
+      {/* Blind Quiz HUD: MedStats vs Epidemiology Dual Mode */}
+      {quizMode && discipline === 'stats' && (
         <BlindQuizBar
           scope={quizScope}
           onChangeScope={(sc) => {
             setQuizScope(sc);
-            startQuizQuestion(0, sc);
+            startStatsQuizQuestion(0, sc);
           }}
           question={activeQuiz}
           questionIndex={safeQuizIdx}
@@ -874,20 +1384,87 @@ export default function App() {
           firstTryCorrectCount={quizFirstTryCount}
           attemptedCount={quizAttemptedCount}
           streak={quizStreak}
-          onNext={() => startQuizQuestion((safeQuizIdx + 1) % filteredQuizList.length)}
+          onNext={() => startStatsQuizQuestion((safeQuizIdx + 1) % filteredQuizList.length)}
           onRandom={() => {
             let next = Math.floor(Math.random() * filteredQuizList.length);
             if (next === safeQuizIdx && filteredQuizList.length > 1) {
               next = (next + 1) % filteredQuizList.length;
             }
-            startQuizQuestion(next);
+            startStatsQuizQuestion(next);
           }}
           onExit={handleToggleQuiz}
           onOpenValidatorPreset={handleOpenValidatorPreset}
         />
       )}
 
-      {/* Main Stage: Split-pane on desktop (Canvas + Right Detail Drawer), slide-over on mobile */}
+      {quizMode && discipline === 'epi' && (
+        <EpiBlindQuizBar
+          quizKind={epiQuizKind}
+          onChangeQuizKind={(k) => {
+            setEpiQuizKind(k);
+            if (k === 'path') {
+              startEpiPathQuestion(safeEpiPathIdx);
+            } else {
+              setBiasPickedId(null);
+            }
+          }}
+          pathScope={epiPathScope}
+          onChangePathScope={(sc) => {
+            setEpiPathScope(sc);
+            startEpiPathQuestion(0, sc);
+          }}
+          pathQuestion={activeEpiQuiz}
+          pathIndex={safeEpiPathIdx}
+          pathTotal={filteredEpiQuizList.length}
+          solvedSteps={epiSolvedSteps}
+          pathCompleted={epiQuizCompleted}
+          pathWrongFeedback={epiWrongHint}
+          firstTryCorrect={epiFirstTryCount}
+          attempted={epiAttemptedCount}
+          streak={epiStreak}
+          onPathNext={() =>
+            startEpiPathQuestion((safeEpiPathIdx + 1) % filteredEpiQuizList.length)
+          }
+          onPathRandom={() => {
+            let next = Math.floor(Math.random() * filteredEpiQuizList.length);
+            if (next === safeEpiPathIdx && filteredEpiQuizList.length > 1) {
+              next = (next + 1) % filteredEpiQuizList.length;
+            }
+            startEpiPathQuestion(next);
+          }}
+          onOpenEpiPreset={(p) => handleOpenEpiValidatorPreset(p)}
+          biasQuestion={activeBiasQuestion}
+          biasIndex={safeBiasIdx}
+          biasTotal={BIAS_SPOTTER_BANK.length}
+          biasPickedId={biasPickedId}
+          biasCorrectCount={biasCorrectCount}
+          biasAttempted={biasAttemptedCount}
+          onPickBiasOption={(optId) => {
+            if (biasPickedId !== null) return;
+            setBiasPickedId(optId);
+            setBiasAttemptedCount((c) => c + 1);
+            if (optId === activeBiasQuestion.correctOptionId) {
+              setBiasCorrectCount((c) => c + 1);
+              showToast('🐛 抓虫命中！看下方控制对策巩固记忆');
+            }
+          }}
+          onBiasNext={() => {
+            setBiasPickedId(null);
+            setBiasIdx((i) => (i + 1) % BIAS_SPOTTER_BANK.length);
+          }}
+          onBiasRandom={() => {
+            setBiasPickedId(null);
+            let next = Math.floor(Math.random() * BIAS_SPOTTER_BANK.length);
+            if (next === safeBiasIdx && BIAS_SPOTTER_BANK.length > 1) {
+              next = (next + 1) % BIAS_SPOTTER_BANK.length;
+            }
+            setBiasIdx(next);
+          }}
+          onExit={handleToggleQuiz}
+        />
+      )}
+
+      {/* Main Stage */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
         <main className="flex-1 min-w-0 h-full relative">
           {activeView === 'equivalence' ? (
@@ -895,6 +1472,12 @@ export default function App() {
               maskMode={maskMode}
               onOpenValidatorPreset={handleOpenValidatorPreset}
               onOpenAux={(tid) => handleOpenAux(tid)}
+            />
+          ) : activeView === 'epi_bias' ? (
+            <EpiBiasWorkbench
+              onJumpToNode={handleJumpToNode}
+              onOpenConfoundingSim={() => openEpiSimulator('confounding')}
+              onOpenScreeningSim={() => openEpiSimulator('screening_roc')}
             />
           ) : (
             <DecisionCanvas
@@ -904,7 +1487,13 @@ export default function App() {
               focusNodeId={focusNodeId}
               focusNonce={focusNonce}
               scrollMode={scrollMode}
-              keyboardActive={!validatorOpen && !powerSimOpen && !helpOpen}
+              keyboardActive={
+                !validatorOpen &&
+                !epiValidatorOpen &&
+                !powerSimOpen &&
+                !epiSimOpen &&
+                !helpOpen
+              }
               drawerOpen={!!drawerTarget}
               callbacks={canvasCallbacks}
             />
@@ -912,19 +1501,21 @@ export default function App() {
         </main>
 
         <DetailDrawer
+          discipline={discipline}
           target={drawerTarget}
           maskMode={maskMode}
-          onClose={() => {
-            setDrawerTarget(null);
-          }}
+          onClose={() => setDrawerTarget(null)}
           onSelectAux={(tid, parentNode) => handleOpenAux(tid, parentNode)}
           onBackToNode={(node) => setDrawerTarget({ kind: 'node', node })}
           onOpenValidatorPreset={handleOpenValidatorPreset}
-          onOpenPowerSim={openSimulator}
+          onOpenEpiValidatorPreset={handleOpenEpiValidatorPreset}
+          onOpenPowerSim={openStatsSimulator}
+          onOpenEpiSim={openEpiSimulator}
+          onCrossLink={handleCrossLink}
         />
       </div>
 
-      {/* 6-Mode Validator + SPSS Modal */}
+      {/* MedStats 6-Mode Validator + SPSS Modal */}
       <ValidatorModal
         open={validatorOpen}
         initialPreset={validatorPreset}
@@ -933,12 +1524,30 @@ export default function App() {
         onNotify={showToast}
       />
 
-      {/* Interactive Dual Simulator: α/β Dual-Peak + CI Precision vs Reference Range */}
+      {/* Epidemiology 6-Mode Validator Modal */}
+      <EpiValidatorModal
+        open={epiValidatorOpen}
+        initialPreset={epiValidatorPreset}
+        presetNonce={epiValidatorNonce}
+        onClose={() => setEpiValidatorOpen(false)}
+        onNotify={showToast}
+        onOpenSim={openEpiSimulator}
+      />
+
+      {/* MedStats Simulator Modal */}
       <PowerSimulatorModal
         open={powerSimOpen}
         initialTab={powerSimTab}
         tabNonce={powerSimNonce}
         onClose={() => setPowerSimOpen(false)}
+      />
+
+      {/* Epidemiology Dual Visual Simulator Modal */}
+      <EpiSimulatorModal
+        open={epiSimOpen}
+        initialTab={epiSimTab}
+        tabNonce={epiSimNonce}
+        onClose={() => setEpiSimOpen(false)}
       />
 
       {/* Help Modal */}

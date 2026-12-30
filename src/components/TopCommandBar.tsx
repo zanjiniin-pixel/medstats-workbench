@@ -15,12 +15,18 @@ import {
   Layers,
   X,
 } from 'lucide-react';
-import type { SyllabusFilter, WorkbenchView } from '../data/types';
+import type {
+  AnyWorkbenchView,
+  Discipline,
+  SyllabusFilter,
+} from '../data/types';
 import type { CanvasScrollMode } from './DecisionCanvas';
 
 interface TopCommandBarProps {
-  activeView: WorkbenchView;
-  onChangeView: (v: WorkbenchView) => void;
+  discipline: Discipline;
+  onChangeDiscipline: (d: Discipline) => void;
+  activeView: AnyWorkbenchView;
+  onChangeView: (v: AnyWorkbenchView) => void;
   syllabusFilter: SyllabusFilter;
   onChangeSyllabus: (f: SyllabusFilter) => void;
   accordionMode: boolean;
@@ -46,7 +52,22 @@ interface TopCommandBarProps {
   onOpenHelp: () => void;
 }
 
+const STATS_VIEWS: ReadonlyArray<readonly [AnyWorkbenchView, string]> = [
+  ['hypothesis', '假设检验 · 菱形树'],
+  ['ci', '参数估计 · 菱形树'],
+  ['equivalence', 'CI ⇄ 检验对照'],
+];
+
+const EPI_VIEWS: ReadonlyArray<readonly [AnyWorkbenchView, string]> = [
+  ['epi_design', '研究设计 · 菱形树'],
+  ['epi_freq', '疾病频率 · 菱形树'],
+  ['epi_screen', '筛检评价 · 闭环树'],
+  ['epi_bias', '偏倚 ⇄ 流统对照'],
+];
+
 export const TopCommandBar: React.FC<TopCommandBarProps> = ({
+  discipline,
+  onChangeDiscipline,
   activeView,
   onChangeView,
   syllabusFilter,
@@ -75,40 +96,71 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
 }) => {
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
 
+  const isTreeCanvas = activeView !== 'equivalence' && activeView !== 'epi_bias';
+  const viewTabs = discipline === 'stats' ? STATS_VIEWS : EPI_VIEWS;
+
   return (
     <header className="relative z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs shrink-0">
-      {/* Row 1: Brand + 3-Perspective Switcher + Core Action Tools */}
+      {/* Row 1: Discipline Switcher + Perspective Switcher + Core Action Tools */}
       <div className="px-3 sm:px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="rounded-lg bg-[#0F233C] text-white px-2 py-1 text-[11px] font-extrabold tracking-tight shrink-0">
-            第5/6/8章
+        {/* Dual-Discipline Brand & Switcher */}
+        <div className="flex items-center gap-2 min-w-0">
+          <div
+            role="tablist"
+            aria-label="学科切换"
+            className="inline-flex items-center rounded-xl bg-[#0F233C] p-0.5 text-[11.5px] font-extrabold shrink-0 shadow-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={discipline === 'stats'}
+              onClick={() => onChangeDiscipline('stats')}
+              className={`rounded-lg px-2.5 py-1 transition-all whitespace-nowrap ${
+                discipline === 'stats'
+                  ? 'bg-white text-[#0F233C] shadow-xs'
+                  : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              医学统计学
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={discipline === 'epi'}
+              onClick={() => onChangeDiscipline('epi')}
+              className={`rounded-lg px-2.5 py-1 transition-all whitespace-nowrap ${
+                discipline === 'epi'
+                  ? 'bg-teal-400 text-[#0F233C] shadow-xs'
+                  : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              流行病学
+            </button>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-[13.5px] sm:text-[14.5px] font-extrabold text-[#0F233C] leading-tight truncate">
-              医学统计学 · 竖向菱形计算答题工作台
+          <div className="min-w-0 hidden xl:block">
+            <h1 className="text-[13px] font-extrabold text-[#0F233C] leading-tight truncate">
+              {discipline === 'stats'
+                ? '第5/6/8章 · 竖向菱形计算答题工作台'
+                : '第1~8章 · 研究设计 / 频率 / 筛检 / 偏倚工作台'}
             </h1>
           </div>
         </div>
 
-        {/* 3 Perspectives Segmented Switcher */}
+        {/* Perspective Segmented Switcher */}
         <nav
           aria-label="主画布视角切换"
-          className="inline-flex items-center rounded-xl bg-slate-100 border border-slate-200 p-0.5 gap-0.5"
+          className="inline-flex items-center rounded-xl bg-slate-100 border border-slate-200 p-0.5 gap-0.5 overflow-x-auto max-w-full"
         >
-          {(
-            [
-              ['hypothesis', '假设检验 · 菱形树'],
-              ['ci', '参数估计 · 菱形树'],
-              ['equivalence', 'CI ⇄ 检验对照'],
-            ] as const
-          ).map(([id, label]) => (
+          {viewTabs.map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => onChangeView(id)}
               className={`rounded-lg px-2.5 sm:px-3 py-1 text-[11.5px] font-bold transition-all whitespace-nowrap ${
                 activeView === id
-                  ? 'bg-[#0F233C] text-white shadow-xs'
+                  ? discipline === 'epi'
+                    ? 'bg-[#0D7A6F] text-white shadow-xs'
+                    : 'bg-[#0F233C] text-white shadow-xs'
                   : 'text-slate-600 hover:text-[#0F233C] hover:bg-white/60'
               }`}
             >
@@ -129,7 +181,13 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             }`}
           >
             <Target className="w-3.5 h-3.5" />
-            <span>{quizMode ? '退出听题盲测' : '听题寻路盲测'}</span>
+            <span>
+              {quizMode
+                ? '退出盲测'
+                : discipline === 'epi'
+                  ? '寻路 & 偏倚抓虫'
+                  : '听题寻路盲测'}
+            </span>
           </button>
 
           <button
@@ -138,7 +196,9 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 px-2.5 py-1.5 text-[11.5px] font-extrabold transition-colors whitespace-nowrap"
           >
             <Activity className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">双峰 &amp; CI模拟</span>
+            <span className="hidden sm:inline">
+              {discipline === 'epi' ? 'ROC & 混杂模拟' : '双峰 & CI模拟'}
+            </span>
             <span className="sm:hidden">模拟</span>
           </button>
 
@@ -148,8 +208,10 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#0D7A6F] to-[#0B5D7A] hover:brightness-105 text-white px-2.5 sm:px-3 py-1.5 text-[11.5px] font-extrabold shadow-xs transition-all whitespace-nowrap"
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">原始数据 + 六模式验证</span>
-            <span className="md:hidden">验证器</span>
+            <span className="hidden md:inline">
+              {discipline === 'epi' ? '流病六模式计算器' : '原始数据 + 六模式验证'}
+            </span>
+            <span className="md:hidden">计算器</span>
           </button>
 
           <button
@@ -207,7 +269,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
             ))}
           </div>
 
-          {activeView !== 'equivalence' && !quizMode && (
+          {isTreeCanvas && !quizMode && (
             <>
               <button
                 type="button"
@@ -233,7 +295,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
               <button
                 type="button"
                 onClick={onToggleAccordion}
-                title="展开定量时自动收起定性，保持大字号清晰视图"
+                title="展开一侧主分支时自动收起另一侧，保持大字号清晰视图"
                 className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold transition-colors ${
                   accordionMode
                     ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
@@ -296,7 +358,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
           )}
         </div>
 
-        {/* Full-Text Search (searches decision tree + decoupled aux topics!) */}
+        {/* Full-Text Search (searches BOTH MedStats + Epidemiology!) */}
         <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2 py-1 gap-1.5 w-full sm:w-auto">
           <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <input
@@ -312,8 +374,12 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
                 e.currentTarget.blur();
               }
             }}
-            placeholder="搜 (/): Yates / Kappa / Levene / ANOVA..."
-            className="outline-none text-[11.5px] text-slate-800 bg-transparent w-full sm:w-52"
+            placeholder={
+              discipline === 'epi'
+                ? '搜 (/): OR / RR / 领先时间 / 串联 / Berkson...'
+                : '搜 (/): Yates / Kappa / Levene / OR / RR...'
+            }
+            className="outline-none text-[11.5px] text-slate-800 bg-transparent w-full sm:w-56"
           />
           {searchQuery && (
             <button
@@ -328,7 +394,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
           <button
             type="button"
             onClick={onSearchNext}
-            title="点击或回车跳至下一处命中"
+            title="点击或回车跳至下一处命中（跨学科全局检索）"
             className="rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-mono-num text-[10.5px] font-bold px-1.5 py-0.5 shrink-0"
           >
             {searchHitLabel}

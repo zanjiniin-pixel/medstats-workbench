@@ -24,11 +24,20 @@ import {
   CheckCircle2,
   BookOpen,
 } from 'lucide-react';
-import type { AuxBadge, SyllabusLevel } from '../data/types';
+import type {
+  AnyWorkbenchView,
+  AuxBadge,
+  AuxTopic,
+  CrossDisciplineLink,
+  SyllabusLevel,
+} from '../data/types';
 import { AUX_TOPICS } from '../data/auxTopics';
+import { EPI_AUX_TOPICS } from '../epi/epiAuxTopics';
 import type { DagNodeData } from '../layout/dagreLayout';
 import type { PresetKey } from '../stats/presets';
 import { MathTex, MaskChip, RichMathText } from './MathTex';
+
+const ALL_AUX_TOPICS: Record<string, AuxTopic> = { ...AUX_TOPICS, ...EPI_AUX_TOPICS };
 
 export type CanvasScrollMode = 'pan' | 'zoom';
 
@@ -39,8 +48,11 @@ export interface CanvasCallbacks {
   onOpenAux: (topicId: string) => void;
   onOpenDetail: (nodeId: string) => void;
   onOpenValidatorPreset: (preset?: PresetKey) => void;
+  onOpenEpiValidatorPreset?: (preset?: string) => void;
   onOpenPowerSim: (tab?: 'power' | 'ci_precision') => void;
-  onSwitchView: (view: 'hypothesis' | 'ci') => void;
+  onOpenEpiSim?: (tab: 'screening_roc' | 'confounding') => void;
+  onSwitchView: (view: AnyWorkbenchView) => void;
+  onCrossLink?: (link: CrossDisciplineLink) => void;
   maskMode: boolean;
   quizMode: boolean;
 }
@@ -132,7 +144,7 @@ const BADGE_LEVEL_PILL: Record<SyllabusLevel, { text: string; cls: string }> = {
 };
 
 function renderAuxBadgeLevelPill(topicId: string) {
-  const topic = AUX_TOPICS[topicId];
+  const topic = ALL_AUX_TOPICS[topicId];
   if (!topic) return null;
   const meta = BADGE_LEVEL_PILL[topic.level];
   return (
@@ -255,6 +267,10 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
               e.stopPropagation();
               if (spec.callout!.topicId === '__switch_ci__') cb?.onSwitchView('ci');
               else if (spec.callout!.topicId === '__switch_ht__') cb?.onSwitchView('hypothesis');
+              else if (spec.callout!.topicId === '__switch_epi_freq__')
+                cb?.onSwitchView('epi_freq');
+              else if (spec.callout!.topicId === '__switch_epi_screen__')
+                cb?.onSwitchView('epi_screen');
               else cb?.onOpenAux(spec.callout!.topicId);
             }}
             className="mt-2 w-full text-left rounded-md border border-amber-300/80 bg-amber-50/90 px-2 py-1 text-[10.5px] font-semibold text-amber-900 hover:bg-amber-100 transition-colors"
@@ -296,6 +312,10 @@ const DecisionNodeComponent: React.FC<NodeProps> = ({ data }) => {
                     e.stopPropagation();
                     if (b.topicId === '__open_power__') cb?.onOpenPowerSim('power');
                     else if (b.topicId === '__open_ci_sim__') cb?.onOpenPowerSim('ci_precision');
+                    else if (b.topicId === '__open_epi_sim_roc__')
+                      cb?.onOpenEpiSim?.('screening_roc');
+                    else if (b.topicId === '__open_epi_sim_conf__')
+                      cb?.onOpenEpiSim?.('confounding');
                     else cb?.onOpenAux(b.topicId);
                   }}
                   className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition-colors ${BADGE_STYLE[b.kind]}`}
@@ -340,9 +360,13 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
       ? 'ring-2 ring-amber-500 animate-search-hit'
       : 'shadow-md';
 
-  const isStatNode = spec.id === 'ht_stat' || spec.id === 'ci_calc';
-  const isPvalNode = spec.id === 'ht_pvalue' || spec.id === 'ci_interpret';
-  const isConclNode = spec.id === 'ht_conclusion' || spec.id === 'ci_notes';
+  const isStatNode = spec.convergeSlot === 0 || spec.id === 'ht_stat' || spec.id === 'ci_calc';
+  const isPvalNode =
+    spec.convergeSlot === 1 || spec.id === 'ht_pvalue' || spec.id === 'ci_interpret';
+  const isConclNode =
+    spec.convergeSlot === 2 || spec.id === 'ht_conclusion' || spec.id === 'ci_notes';
+  const isBottomTerminal =
+    spec.convergeSlot === 2 || spec.id === 'ht_conclusion' || spec.id === 'ci_interpret';
   const lvl = LEVEL_STYLES[spec.level];
 
   const dimClass = d.isDimmedBySyllabus
@@ -394,20 +418,36 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[11px] font-bold text-[#2B4EC7]">
-                自由度 / 判据：<RichMathText text={prof.dfLabel} />
+                {prof.slot0Tag ? `${prof.slot0Tag}：` : '自由度 / 判据：'}
+                <RichMathText text={prof.dfLabel} />
               </span>
-              {prof.preset && !cb?.quizMode && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    cb?.onOpenValidatorPreset(prof.preset);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md bg-teal-700 text-white px-2 py-0.5 text-[10.5px] font-bold hover:bg-teal-800 transition-colors"
-                >
-                  <Calculator className="w-3 h-3" /> 验证器实算
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {prof.crossLink && !cb?.quizMode && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cb?.onCrossLink?.(prof.crossLink!);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md bg-indigo-50 border border-indigo-300 text-indigo-800 px-2 py-0.5 text-[10.5px] font-bold hover:bg-indigo-100 transition-colors"
+                  >
+                    ⇄ {prof.crossLink.label}
+                  </button>
+                )}
+                {(prof.preset || prof.epiPreset) && !cb?.quizMode && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (prof.epiPreset) cb?.onOpenEpiValidatorPreset?.(prof.epiPreset);
+                      else cb?.onOpenValidatorPreset(prof.preset);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md bg-teal-700 text-white px-2 py-0.5 text-[10.5px] font-bold hover:bg-teal-800 transition-colors"
+                  >
+                    <Calculator className="w-3 h-3" /> 验证器实算
+                  </button>
+                )}
+              </div>
             </div>
           </>
         )}
@@ -416,13 +456,13 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
           <div className="space-y-1.5">
             <div className="rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1.5">
               <span className="font-extrabold text-[#0F233C]">
-                {spec.id === 'ci_interpret' ? '查表 / 常数：' : '闭卷查表：'}
+                {prof.slot1LabelA ?? (spec.id === 'ci_interpret' ? '查表 / 常数：' : '闭卷查表：')}
               </span>
               <RichMathText text={prof.pvalueTableGuide} />
             </div>
             <div className="rounded-md bg-sky-50/80 border border-sky-200 px-2.5 py-1.5">
               <span className="font-extrabold text-sky-900">
-                {spec.id === 'ci_interpret' ? 'SPSS Explore：' : 'SPSS 读表：'}
+                {prof.slot1LabelB ?? (spec.id === 'ci_interpret' ? 'SPSS Explore：' : 'SPSS 读表：')}
               </span>
               <RichMathText text={prof.pvalueSpssGuide} />
             </div>
@@ -476,7 +516,7 @@ const ConvergeNodeComponent: React.FC<NodeProps> = ({ data }) => {
         </div>
       </div>
 
-      {spec.id !== 'ht_conclusion' && spec.id !== 'ci_interpret' && (
+      {!isBottomTerminal && (
         <Handle type="source" position={Position.Bottom} className="!bg-[#0F233C]" />
       )}
     </div>

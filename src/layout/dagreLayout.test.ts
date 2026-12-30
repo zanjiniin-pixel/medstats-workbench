@@ -17,6 +17,34 @@ import {
 } from '../data/ciTree';
 import { AUX_TOPICS } from '../data/auxTopics';
 import { QUIZ_BANK } from '../data/quizBank';
+import {
+  DEFAULT_ED_EXPANDED,
+  ED_CONVERGE_IDS,
+  ED_DEFAULT_PROFILE,
+  EPI_DESIGN_NODE_MAP,
+  EPI_DESIGN_NODES,
+  EPI_DESIGN_TERMINAL_IDS,
+} from '../epi/epiDesignTree';
+import {
+  DEFAULT_EF_EXPANDED,
+  EF_CONVERGE_IDS,
+  EF_DEFAULT_PROFILE,
+  EPI_FREQ_NODE_MAP,
+  EPI_FREQ_NODES,
+  EPI_FREQ_TERMINAL_IDS,
+} from '../epi/epiFreqTree';
+import {
+  DEFAULT_ES_EXPANDED,
+  EPI_SCREEN_NODE_MAP,
+  EPI_SCREEN_NODES,
+  EPI_SCREEN_TERMINAL_IDS,
+  ES_CONVERGE_IDS,
+  ES_DEFAULT_PROFILE,
+} from '../epi/epiScreenTree';
+import { EPI_AUX_TOPICS } from '../epi/epiAuxTopics';
+import { BIAS_MATRIX, EPI_STATS_CROSS_LINKS } from '../epi/epiBiasData';
+import { EPI_PRESETS } from '../epi/epiPresets';
+import { BIAS_SPOTTER_BANK, EPI_PATH_QUIZ_BANK } from '../epi/epiQuizBank';
 import { formatRichMathNodes } from '../components/MathTex';
 import { buildVerticalDiamondGraph, computeCausalPath } from './dagreLayout';
 
@@ -247,5 +275,165 @@ describe('Vertical diamond DAG layout & 2022 syllabus invariants', () => {
     expect(rawStrings).not.toContain('_');
     expect(rawStrings).not.toContain('^m');
     expect(nodes.length).toBeGreaterThan(8);
+  });
+
+  it('enforces zero dead-ends, zero overlaps, exact 2022 syllabus levels, and valid cross-links across all 3 Epidemiology diamond trees', () => {
+    const validLevels = new Set(['master', 'familiar', 'know']);
+    const allMaps = {
+      hypothesis: HYPOTHESIS_NODE_MAP,
+      ci: CI_NODE_MAP,
+      epi_design: EPI_DESIGN_NODE_MAP,
+      epi_freq: EPI_FREQ_NODE_MAP,
+      epi_screen: EPI_SCREEN_NODE_MAP,
+    } as const;
+
+    const epiTrees = [
+      {
+        name: 'epi_design',
+        nodes: EPI_DESIGN_NODES,
+        nodeMap: EPI_DESIGN_NODE_MAP,
+        convergeIds: ED_CONVERGE_IDS,
+        defaultProfile: ED_DEFAULT_PROFILE,
+        defaultExpanded: DEFAULT_ED_EXPANDED,
+        terminalId: 'ed_causal',
+      },
+      {
+        name: 'epi_freq',
+        nodes: EPI_FREQ_NODES,
+        nodeMap: EPI_FREQ_NODE_MAP,
+        convergeIds: EF_CONVERGE_IDS,
+        defaultProfile: EF_DEFAULT_PROFILE,
+        defaultExpanded: DEFAULT_EF_EXPANDED,
+        terminalId: 'ef_desc',
+      },
+      {
+        name: 'epi_screen',
+        nodes: EPI_SCREEN_NODES,
+        nodeMap: EPI_SCREEN_NODE_MAP,
+        convergeIds: ES_CONVERGE_IDS,
+        defaultProfile: ES_DEFAULT_PROFILE,
+        defaultExpanded: DEFAULT_ES_EXPANDED,
+        terminalId: 'es_bias',
+      },
+    ] as const;
+
+    expect(EPI_DESIGN_TERMINAL_IDS).toHaveLength(11);
+    expect(EPI_FREQ_TERMINAL_IDS).toHaveLength(10);
+    expect(EPI_SCREEN_TERMINAL_IDS).toHaveLength(5);
+
+    for (const tree of epiTrees) {
+      // 1. Syllabus & reference checks
+      for (const n of tree.nodes) {
+        expect(validLevels.has(n.level), `Invalid level on ${n.id}`).toBe(true);
+        for (const b of n.auxBadges ?? []) {
+          if (!b.topicId.startsWith('__')) {
+            expect(EPI_AUX_TOPICS[b.topicId], `Dangling Epi auxBadge ${b.topicId} on ${n.id}`).toBeDefined();
+          }
+        }
+        const preset = n.detail.workedExample?.epiPreset || n.convergenceProfile?.epiPreset;
+        if (preset) {
+          expect(EPI_PRESETS[preset as keyof typeof EPI_PRESETS], `Missing epiPreset ${preset} on ${n.id}`).toBeDefined();
+        }
+        for (const link of [n.crossLink, n.convergenceProfile?.crossLink]) {
+          if (link && link.view in allMaps) {
+            const targetMap = allMaps[link.view as keyof typeof allMaps];
+            expect(targetMap[link.nodeId], `Dangling crossLink ${link.view}:${link.nodeId} on ${n.id}`).toBeDefined();
+          }
+        }
+      }
+
+      // 2. Zero dead-ends in default & fully expanded states
+      for (const expanded of [tree.defaultExpanded, expandAll(tree.nodes)]) {
+        const { rfNodes, rfEdges } = buildVerticalDiamondGraph({
+          nodes: tree.nodes,
+          nodeMap: tree.nodeMap,
+          expanded,
+          convergeIds: tree.convergeIds,
+          selectedNodeId: null,
+          highlightNodeIds: new Set(),
+          syllabusDimIds: new Set(),
+          searchHitId: null,
+          convergenceProfile: tree.defaultProfile,
+          quizMode: false,
+          quizSolvedIds: new Set(),
+          quizNextParentId: null,
+          quizWrongNodeId: null,
+        });
+        const outDeg = new Map<string, number>();
+        for (const n of rfNodes) outDeg.set(n.id, 0);
+        for (const e of rfEdges) outDeg.set(e.source, (outDeg.get(e.source) ?? 0) + 1);
+        for (const n of rfNodes) {
+          if (n.id === tree.terminalId) expect(outDeg.get(n.id)).toBe(0);
+          else expect(outDeg.get(n.id), `${tree.name} dead-end: ${n.id}`).toBeGreaterThan(0);
+        }
+      }
+
+      // 3. Zero overlaps when fully expanded
+      const full = buildVerticalDiamondGraph({
+        nodes: tree.nodes,
+        nodeMap: tree.nodeMap,
+        expanded: expandAll(tree.nodes),
+        convergeIds: tree.convergeIds,
+        selectedNodeId: null,
+        highlightNodeIds: new Set(),
+        syllabusDimIds: new Set(),
+        searchHitId: null,
+        convergenceProfile: tree.defaultProfile,
+        quizMode: false,
+        quizSolvedIds: new Set(),
+        quizNextParentId: null,
+        quizWrongNodeId: null,
+      });
+      expect(full.rfNodes).toHaveLength(tree.nodes.length);
+      for (let i = 0; i < full.rfNodes.length; i++) {
+        for (let j = i + 1; j < full.rfNodes.length; j++) {
+          const a = full.rfNodes[i];
+          const b = full.rfNodes[j];
+          const aw = (a.style?.width as number) || 300;
+          const bw = (b.style?.width as number) || 300;
+          const overlapX = a.position.x < b.position.x + bw && a.position.x + aw > b.position.x;
+          const overlapY = a.position.y < b.position.y + 150 && a.position.y + 150 > b.position.y;
+          expect(overlapX && overlapY, `${tree.name} overlap: ${a.id} & ${b.id}`).toBe(false);
+        }
+      }
+    }
+
+    // 4. Validate all Epi Aux Topics, Bias Matrix, Cross Links, and Dual Quiz Banks
+    for (const [id, topic] of Object.entries(EPI_AUX_TOPICS)) {
+      expect(validLevels.has(topic.level), `Invalid level on Epi aux ${id}`).toBe(true);
+      const anchorMap = allMaps[topic.anchorView as keyof typeof allMaps];
+      expect(anchorMap?.[topic.anchorNodeId], `Dangling anchor ${topic.anchorView}:${topic.anchorNodeId}`).toBeDefined();
+    }
+    for (const b of BIAS_MATRIX) {
+      const m = allMaps[b.jumpView as keyof typeof allMaps];
+      expect(m?.[b.jumpNodeId], `Dangling bias jump ${b.jumpView}:${b.jumpNodeId}`).toBeDefined();
+    }
+    for (const xl of EPI_STATS_CROSS_LINKS) {
+      expect(allMaps[xl.epiTarget.view as keyof typeof allMaps]?.[xl.epiTarget.nodeId]).toBeDefined();
+      expect(allMaps[xl.statsTarget.view as keyof typeof allMaps]?.[xl.statsTarget.nodeId]).toBeDefined();
+    }
+
+    expect(EPI_PATH_QUIZ_BANK).toHaveLength(18);
+    for (const q of EPI_PATH_QUIZ_BANK) {
+      const map = allMaps[q.targetView];
+      let prevParent =
+        q.targetView === 'epi_design'
+          ? 'ed_intervene'
+          : q.targetView === 'epi_freq'
+            ? 'ef_entry'
+            : 'es_entry';
+      for (const nid of q.targetPath) {
+        const spec = map[nid];
+        expect(spec, `Missing Epi quiz node ${nid}`).toBeDefined();
+        expect(spec.parentId, `Broken Epi quiz chain in ${q.id} at ${nid}`).toBe(prevParent);
+        prevParent = nid;
+      }
+      expect(map[q.targetPath[q.targetPath.length - 1]].isTerminalMethod).toBe(true);
+    }
+
+    expect(BIAS_SPOTTER_BANK).toHaveLength(10);
+    for (const bq of BIAS_SPOTTER_BANK) {
+      expect(bq.options.some((o) => o.id === bq.correctOptionId)).toBe(true);
+    }
   });
 });

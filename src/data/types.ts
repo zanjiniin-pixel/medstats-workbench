@@ -1,8 +1,18 @@
 import type { PresetKey } from '../stats/presets';
 
+export type Discipline = 'stats' | 'epi';
 export type SyllabusLevel = 'master' | 'familiar' | 'know';
 export type SyllabusFilter = 'all' | 'master' | 'mf';
 export type WorkbenchView = 'hypothesis' | 'ci' | 'equivalence';
+export type EpiView = 'epi_design' | 'epi_freq' | 'epi_screen' | 'epi_bias';
+export type AnyWorkbenchView = WorkbenchView | EpiView;
+
+export interface CrossDisciplineLink {
+  discipline: Discipline;
+  view: AnyWorkbenchView;
+  nodeId: string;
+  label: string;
+}
 
 export type NodeRole =
   | 'entry'
@@ -31,6 +41,7 @@ export interface WorkedExample {
   problem: string;
   steps: WorkedStep[];
   preset?: PresetKey;
+  epiPreset?: string;
 }
 
 export interface FormulaItem {
@@ -65,6 +76,12 @@ export interface DynamicConvergenceProfile {
   conclusionReject: string;
   conclusionKeep: string;
   preset?: PresetKey;
+  epiPreset?: string;
+  /** Optional custom captions for convergence cards (used by Epidemiology 3 trees) */
+  slot0Tag?: string;
+  slot1LabelA?: string;
+  slot1LabelB?: string;
+  crossLink?: CrossDisciplineLink;
 }
 
 export interface TreeNodeSpec {
@@ -91,6 +108,10 @@ export interface TreeNodeSpec {
   isTerminalMethod?: boolean;
   /** Profile injected into convergence nodes when this method is selected */
   convergenceProfile?: DynamicConvergenceProfile;
+  /** Optional cross-discipline jump button (e.g. Epi OR <-> Stats Chi-square) */
+  crossLink?: CrossDisciplineLink;
+  /** Optional explicit slot index (0, 1, 2) for convergence spine nodes */
+  convergeSlot?: 0 | 1 | 2;
   detail: NodeDetail;
 }
 
@@ -101,9 +122,12 @@ export interface AuxTopic {
   title: string;
   badgeKind: 'trap' | 'spss' | 'principle' | 'design';
   summaryPoints: string[];
-  /** Node ID in main/ci tree where search should center when matching this topic */
-  anchorView: WorkbenchView;
+  /** Node ID in main/ci/epi tree where search should center when matching this topic */
+  anchorView: AnyWorkbenchView;
   anchorNodeId: string;
+  /** Discipline owning this topic (defaults to 'stats' when omitted) */
+  discipline?: Discipline;
+  crossLink?: CrossDisciplineLink;
   detail: NodeDetail;
 }
 

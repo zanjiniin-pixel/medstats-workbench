@@ -36,9 +36,17 @@ export interface LayoutConfig {
 
 function estimateNodeSize(spec: TreeNodeSpec, isConverge: boolean): { width: number; height: number } {
   if (isConverge) {
-    if (spec.id === 'ht_stat' || spec.id === 'ci_calc') return { width: 490, height: 228 };
-    if (spec.id === 'ht_pvalue' || spec.id === 'ci_notes' || spec.id === 'ci_interpret')
+    if (spec.convergeSlot === 0 || spec.id === 'ht_stat' || spec.id === 'ci_calc') {
+      return { width: 490, height: 228 };
+    }
+    if (
+      spec.convergeSlot === 1 ||
+      spec.id === 'ht_pvalue' ||
+      spec.id === 'ci_notes' ||
+      spec.id === 'ci_interpret'
+    ) {
       return { width: 490, height: 242 };
+    }
     return { width: 490, height: 218 };
   }
   if (spec.role === 'entry' || spec.role === 'gate') {

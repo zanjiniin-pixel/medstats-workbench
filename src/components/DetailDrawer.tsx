@@ -1,22 +1,44 @@
 import React from 'react';
-import { X, Calculator, AlertTriangle, BookOpen, Compass, Sparkles } from 'lucide-react';
-import type { AuxTopic, NodeDetail, SyllabusLevel, TreeNodeSpec } from '../data/types';
+import {
+  X,
+  Calculator,
+  AlertTriangle,
+  BookOpen,
+  Compass,
+  Sparkles,
+  ArrowLeftRight,
+} from 'lucide-react';
+import type {
+  AuxTopic,
+  CrossDisciplineLink,
+  Discipline,
+  NodeDetail,
+  SyllabusLevel,
+  TreeNodeSpec,
+} from '../data/types';
 import { AUX_TOPICS } from '../data/auxTopics';
+import { EPI_AUX_TOPICS } from '../epi/epiAuxTopics';
 import type { PresetKey } from '../stats/presets';
 import { MathTex, RichMathText } from './MathTex';
+
+const ALL_AUX_TOPICS: Record<string, AuxTopic> = { ...AUX_TOPICS, ...EPI_AUX_TOPICS };
 
 export type DrawerTarget =
   | { kind: 'node'; node: TreeNodeSpec }
   | { kind: 'aux'; topic: AuxTopic; parentNode?: TreeNodeSpec };
 
 interface DetailDrawerProps {
+  discipline: Discipline;
   target: DrawerTarget | null;
   maskMode: boolean;
   onClose: () => void;
   onSelectAux: (topicId: string, parentNode?: TreeNodeSpec) => void;
   onBackToNode: (node: TreeNodeSpec) => void;
   onOpenValidatorPreset: (preset?: PresetKey) => void;
+  onOpenEpiValidatorPreset?: (preset?: string) => void;
   onOpenPowerSim: (tab?: 'power' | 'ci_precision') => void;
+  onOpenEpiSim?: (tab: 'screening_roc' | 'confounding') => void;
+  onCrossLink?: (link: CrossDisciplineLink) => void;
 }
 
 const LEVEL_META: Record<SyllabusLevel, { text: string; cls: string }> = {
@@ -26,13 +48,17 @@ const LEVEL_META: Record<SyllabusLevel, { text: string; cls: string }> = {
 };
 
 export const DetailDrawer: React.FC<DetailDrawerProps> = ({
+  discipline,
   target,
   maskMode,
   onClose,
   onSelectAux,
   onBackToNode,
   onOpenValidatorPreset,
+  onOpenEpiValidatorPreset,
   onOpenPowerSim,
+  onOpenEpiSim,
+  onCrossLink,
 }) => {
   if (!target) return null;
 
@@ -45,13 +71,31 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   const activePreset =
     detail.workedExample?.preset ||
     (isNode ? target.node.convergenceProfile?.preset : undefined);
+  const activeEpiPreset =
+    detail.workedExample?.epiPreset ||
+    (isNode ? target.node.convergenceProfile?.epiPreset : undefined);
+  const activeCrossLink = isNode
+    ? target.node.crossLink || target.node.convergenceProfile?.crossLink
+    : target.topic.crossLink;
+  const isEpiItem =
+    discipline === 'epi' ||
+    (!isNode && target.topic.discipline === 'epi') ||
+    !!activeEpiPreset;
 
   const attachedBadges =
     parentNode?.auxBadges?.filter(
-      (b) => b.topicId !== '__open_power__' && b.topicId !== '__open_ci_sim__'
+      (b) =>
+        b.topicId !== '__open_power__' &&
+        b.topicId !== '__open_ci_sim__' &&
+        b.topicId !== '__open_epi_sim_roc__' &&
+        b.topicId !== '__open_epi_sim_conf__'
     ) ?? [];
   const hasPowerBadge = parentNode?.auxBadges?.some((b) => b.topicId === '__open_power__');
   const hasCiSimBadge = parentNode?.auxBadges?.some((b) => b.topicId === '__open_ci_sim__');
+  const hasEpiRocBadge = parentNode?.auxBadges?.some((b) => b.topicId === '__open_epi_sim_roc__');
+  const hasEpiConfBadge = parentNode?.auxBadges?.some(
+    (b) => b.topicId === '__open_epi_sim_conf__'
+  );
 
   return (
     <>
@@ -90,7 +134,12 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
         </div>
 
         {/* Attached Aux Switcher Tabs (decoupled knowledge access) */}
-        {parentNode && (attachedBadges.length > 0 || hasPowerBadge || hasCiSimBadge) && (
+        {parentNode &&
+          (attachedBadges.length > 0 ||
+            hasPowerBadge ||
+            hasCiSimBadge ||
+            hasEpiRocBadge ||
+            hasEpiConfBadge) && (
           <div className="px-5 py-2 border-b border-slate-200 bg-white flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
@@ -105,7 +154,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             </button>
             {attachedBadges.map((b) => {
               const active = !isNode && target.topic.id === b.topicId;
-              const topicLvl = AUX_TOPICS[b.topicId]?.level;
+              const topicLvl = ALL_AUX_TOPICS[b.topicId]?.level;
               const lvlSuffix = topicLvl ? LEVEL_META[topicLvl].text : '';
               return (
                 <button
@@ -139,6 +188,24 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 className="rounded-full px-2.5 py-1 text-[11px] font-bold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 transition-colors"
               >
                 📏 打开 CI 精密度 &amp; 参考值模拟
+              </button>
+            )}
+            {hasEpiRocBadge && (
+              <button
+                type="button"
+                onClick={() => onOpenEpiSim?.('screening_roc')}
+                className="rounded-full px-2.5 py-1 text-[11px] font-bold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 transition-colors"
+              >
+                📈 打开筛检双峰 / ROC / PPV 模拟
+              </button>
+            )}
+            {hasEpiConfBadge && (
+              <button
+                type="button"
+                onClick={() => onOpenEpiSim?.('confounding')}
+                className="rounded-full px-2.5 py-1 text-[11px] font-bold border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition-colors"
+              >
+                ⚖️ 打开混杂偏倚分层沙盘
               </button>
             )}
           </div>
@@ -216,17 +283,23 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   </div>
                 ))}
               </div>
-              {detail.workedExample.preset && (
+              {(detail.workedExample.preset || detail.workedExample.epiPreset) && (
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
-                    onOpenValidatorPreset(detail.workedExample!.preset);
+                    if (detail.workedExample!.epiPreset) {
+                      onOpenEpiValidatorPreset?.(detail.workedExample!.epiPreset);
+                    } else {
+                      onOpenValidatorPreset(detail.workedExample!.preset);
+                    }
                   }}
                   className="mt-3 w-full rounded-lg bg-gradient-to-r from-teal-700 to-sky-700 hover:brightness-105 text-white text-xs font-extrabold py-2 px-3 flex items-center justify-center gap-1.5 shadow-sm transition-all"
                 >
                   <Calculator className="w-3.5 h-3.5" />
-                  将本例题一键代入验证器（看实时曲线 &amp; SPSS 表）
+                  {detail.workedExample.epiPreset
+                    ? '将本例题一键代入流病验证器（实时演练 + 复制考场模板）'
+                    : '将本例题一键代入验证器（看实时曲线 & SPSS 表）'}
                 </button>
               )}
             </div>
@@ -296,6 +369,43 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                 📏 打开 CI 精密度 &amp; 参考值范围同屏对比模拟器
               </button>
             )}
+          {activeCrossLink && onCrossLink && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onCrossLink(activeCrossLink);
+              }}
+              className="w-full rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-xs py-2.5 px-3 flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              流统双向直通：{activeCrossLink.label}
+            </button>
+          )}
+          {!isNode && target.topic.id === 'epi_aux_cutoff_roc' && onOpenEpiSim && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenEpiSim('screening_roc');
+              }}
+              className="w-full rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-extrabold text-xs py-2.5 px-3 transition-colors"
+            >
+              📈 打开筛检双峰截断值 + ROC + PPV 联动模拟器
+            </button>
+          )}
+          {!isNode && target.topic.id === 'epi_aux_three_biases' && onOpenEpiSim && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenEpiSim('confounding');
+              }}
+              className="w-full rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-extrabold text-xs py-2.5 px-3 transition-colors"
+            >
+              ⚖️ 打开混杂偏倚分层沙盘（亲测辛普森悖论）
+            </button>
+          )}
         </div>
 
         {/* Footer */}
@@ -304,12 +414,16 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             type="button"
             onClick={() => {
               onClose();
-              onOpenValidatorPreset(activePreset);
+              if (isEpiItem) {
+                onOpenEpiValidatorPreset?.(activeEpiPreset);
+              } else {
+                onOpenValidatorPreset(activePreset);
+              }
             }}
             className="flex-1 rounded-lg bg-[#0F233C] hover:bg-slate-800 text-white text-xs font-extrabold py-2 px-3 flex items-center justify-center gap-1.5 transition-colors"
           >
             <Calculator className="w-3.5 h-3.5" />
-            打开六模式验证器演练
+            {isEpiItem ? '打开流病六模式验证器演练' : '打开六模式验证器演练'}
           </button>
           <button
             type="button"
@@ -325,5 +439,5 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 };
 
 export function getAuxTopicById(id: string): AuxTopic | undefined {
-  return AUX_TOPICS[id];
+  return ALL_AUX_TOPICS[id];
 }
